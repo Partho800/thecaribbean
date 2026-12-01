@@ -8,16 +8,27 @@
 		var html = '';
 		var checkedSet = false;
 
-		if (venue.guru_voucher && venue.guru_voucher.available) {
+		if (venue.keys && venue.keys.length) {
+			venue.keys.forEach(function (k, idx) {
+				var attr = (!checkedSet && idx === 0) ? ' checked' : '';
+				if (idx === 0) checkedSet = true;
+				html +=
+					'<label class="guru-radio-card">' +
+					'<input type="radio" name="offer_type" value="guru_funded_voucher" data-key-value="' +
+					Number(k.value_usd) + '"' + attr + ' />' +
+					'<span><strong>Seeker + Key</strong> &mdash; US$' +
+					Number(k.value_usd).toFixed(2) +
+					'</span></label>';
+			});
+		} else if (venue.guru_voucher && venue.guru_voucher.available) {
 			checkedSet = true;
 			html +=
 				'<label class="guru-radio-card">' +
-				'<input type="radio" name="offer_type" value="guru_funded_voucher" checked />' +
-				'<span><strong>Guru-Sponsored Voucher</strong> &mdash; $' +
+				'<input type="radio" name="offer_type" value="guru_funded_voucher" data-key-value="' +
+				Number(venue.guru_voucher.value_usd) + '" checked />' +
+				'<span><strong>Seeker + Key</strong> &mdash; US$' +
 				Number(venue.guru_voucher.value_usd).toFixed(2) +
-				' USD off (Min $' +
-				Number(venue.guru_voucher.min_spend_usd).toFixed(2) +
-				')</span></label>';
+				'</span></label>';
 		}
 
 		if (venue.partner_privilege && venue.partner_privilege.available) {
@@ -35,7 +46,7 @@
 		html +=
 			'<label class="guru-radio-card">' +
 			'<input type="radio" name="offer_type" value="standard_purchase"' + stdAttr + ' />' +
-			'<span><strong>Standard Purchase</strong> &mdash; Earn Guru Points (1 pt / $10 spent)</span></label>';
+			'<span><strong>Member Visit</strong> &mdash; Earn Guru Points</span></label>';
 
 		container.innerHTML = html;
 	}
@@ -62,10 +73,14 @@
 			if (btn) btn.disabled = true;
 
 			var formData = new FormData(form);
+			var selectedRadio = form.querySelector('input[name="offer_type"]:checked');
+			var selectedKeyVal = selectedRadio && selectedRadio.dataset.keyValue ? Number(selectedRadio.dataset.keyValue) : null;
 			var payload = {
 				card_code: formData.get('card_code'),
 				listing_id: Number(formData.get('listing_id')),
 				offer_type: formData.get('offer_type'),
+				key_value_usd: selectedKeyVal,
+				currency: formData.get('currency') || 'USD',
 				purchase_amount_usd: Number(formData.get('purchase_amount_usd')),
 				merchant_pin: formData.get('merchant_pin'),
 				redemption_method: formData.get('redemption_method')
@@ -90,11 +105,19 @@
 
 					if (result.ok && result.data && result.data.status === 'success') {
 						feedback.className = 'guru-feedback is-success';
+						var fxNote = '';
+						if (result.data.original_currency && result.data.original_currency !== 'USD') {
+							fxNote = 'Amount: ' + escapeHtml(result.data.original_currency) + ' ' +
+								Number(result.data.original_amount).toFixed(2) +
+								' &rarr; US$' + Number(result.data.purchase_amount_usd).toFixed(2) +
+								' (Rate: ' + Number(result.data.exchange_rate).toFixed(4) + ')<br>';
+						}
 						feedback.innerHTML =
 							'<strong>Redemption Verified!</strong><br>' +
 							'Reference Code: <code>' + escapeHtml(result.data.reference_code) + '</code><br>' +
-							'Voucher Applied: $' + Number(result.data.voucher_value_usd).toFixed(2) + ' USD<br>' +
-							'Points Awarded: +' + Number(result.data.points_awarded) + ' pts (New Balance: ' + Number(result.data.points_balance) + ')';
+							fxNote +
+							'Key Applied: US$' + Number(result.data.voucher_value_usd).toFixed(2) + '<br>' +
+							'Guru Points Awarded: +' + Number(result.data.points_awarded) + ' pts (New Balance: ' + Number(result.data.points_balance) + ')';
 						form.reset();
 					} else {
 						feedback.className = 'guru-feedback is-error';

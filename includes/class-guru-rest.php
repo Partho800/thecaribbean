@@ -140,7 +140,11 @@ class Guru_Engine_REST {
 		$listing_id        = absint( $request->get_param( 'listing_id' ) );
 		$offer_type        = sanitize_key( (string) $request->get_param( 'offer_type' ) );
 		$merchant_pin      = preg_replace( '/\D/', '', (string) $request->get_param( 'merchant_pin' ) );
-		$purchase_usd      = round( (float) $request->get_param( 'purchase_amount_usd' ), 2 );
+		$currency          = strtoupper( sanitize_text_field( (string) $request->get_param( 'currency' ) ) );
+		if ( empty( $currency ) ) {
+			$currency = 'USD';
+		}
+		$original_amount   = round( (float) $request->get_param( 'purchase_amount_usd' ), 2 );
 		$redemption_method = sanitize_key( (string) $request->get_param( 'redemption_method' ) );
 
 		if ( empty( $redemption_method ) ) {
@@ -155,9 +159,15 @@ class Guru_Engine_REST {
 			return new WP_Error( 'invalid_method', 'Invalid redemption method.', array( 'status' => 400 ) );
 		}
 
-		if ( $purchase_usd <= 0 ) {
+		if ( $original_amount <= 0 ) {
 			return new WP_Error( 'invalid_purchase_amount', 'Purchase amount must be greater than zero.', array( 'status' => 400 ) );
 		}
+
+		$exchange_rate = Guru_Engine_DB::get_exchange_rate_to_usd( $currency );
+		if ( is_wp_error( $exchange_rate ) ) {
+			return $exchange_rate;
+		}
+		$purchase_usd = ( 'USD' === $currency ) ? $original_amount : round( $original_amount / $exchange_rate, 2 );
 
 		if ( 'job_listing' !== get_post_type( $listing_id ) || 'publish' !== get_post_status( $listing_id ) ) {
 			return new WP_Error( 'invalid_listing', 'Selected venue listing is not valid or published.', array( 'status' => 404 ) );
@@ -245,10 +255,37 @@ class Guru_Engine_REST {
 		$payout_status = 'not_applicable';
 
 		if ( 'guru_funded_voucher' === $offer_type ) {
-			$unit_val = round( (float) get_post_meta( $listing_id, '_guru_voucher_unit_value', true ), 2 );
+			$req_key_val = $request->get_param( 'key_value_usd' );
+			$raw_keys    = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+			$unit_val    = 0.0;
+			$matched_idx = null;
+
+			if ( is_array( $raw_keys ) && ! empty( $raw_keys ) ) {
+				foreach ( $raw_keys as $idx => $row ) {
+					$k_val = isset( $row['value_usd'] ) ? round( (float) $row['value_usd'], 2 ) : 0.0;
+					$k_qty = isset( $row['qty'] ) ? absint( $row['qty'] ) : 0;
+					if ( $k_val > 0 && $k_qty > 0 ) {
+						if ( null !== $req_key_val && '' !== (string) $req_key_val ) {
+							if ( abs( $k_val - round( (float) $req_key_val, 2 ) ) < 0.01 ) {
+								$unit_val    = $k_val;
+								$matched_idx = $idx;
+								break;
+							}
+						} elseif ( 0.0 === $unit_val ) {
+							$unit_val    = $k_val;
+							$matched_idx = $idx;
+						}
+					}
+				}
+			}
+
+			if ( $unit_val <= 0 ) {
+				$unit_val = round( (float) get_post_meta( $listing_id, '_guru_voucher_unit_value', true ), 2 );
+			}
+
 			if ( $unit_val <= 0 ) {
 				$wpdb->query( 'ROLLBACK' );
-				return new WP_Error( 'voucher_not_configured', 'Guru Voucher value is not configured for this venue.', array( 'status' => 400 ) );
+				return new WP_Error( 'voucher_not_configured', 'No active Key is configured for this venue.', array( 'status' => 400 ) );
 			}
 
 			$rem_balance = $wpdb->get_var(
@@ -262,11 +299,15 @@ class Guru_Engine_REST {
 
 			if ( null === $rem_balance || (float) $rem_balance < $unit_val ) {
 				$wpdb->query( 'ROLLBACK' );
-				return new WP_Error( 'pool_depleted', 'Guru Voucher pool for this listing has been exhausted.', array( 'status' => 400 ) );
+				return new WP_Error( 'pool_depleted', 'Keys pool for this listing has been exhausted.', array( 'status' => 400 ) );
 			}
 
 			$new_balance = round( (float) $rem_balance - $unit_val, 2 );
 			update_post_meta( $listing_id, '_guru_voucher_pool_remaining', number_format( $new_balance, 2, '.', '' ) );
+			if ( null !== $matched_idx && is_array( $raw_keys ) && isset( $raw_keys[ $matched_idx ]['qty'] ) ) {
+				$raw_keys[ $matched_idx ]['qty'] = max( 0, absint( $raw_keys[ $matched_idx ]['qty'] ) - 1 );
+				update_post_meta( $listing_id, '_guru_keys_tiers', array_values( $raw_keys ) );
+			}
 			$voucher_usd   = $unit_val;
 			$payout_status = 'pending_payout';
 		}
@@ -284,12 +325,15 @@ class Guru_Engine_REST {
 				'offer_type'          => $offer_type,
 				'voucher_value_usd'   => number_format( $voucher_usd, 2, '.', '' ),
 				'purchase_amount_usd' => number_format( $purchase_usd, 2, '.', '' ),
+				'original_amount'     => number_format( $original_amount, 2, '.', '' ),
+				'original_currency'   => $currency,
+				'exchange_rate'       => number_format( $exchange_rate, 6, '.', '' ),
 				'points_awarded'      => $points,
 				'redemption_method'   => $redemption_method,
 				'payout_status'       => $payout_status,
 				'created_at'          => current_time( 'mysql', 1 ),
 			),
-			array( '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
+			array( '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
 		);
 
 		if ( false === $inserted ) {
@@ -312,6 +356,9 @@ class Guru_Engine_REST {
 				'reference_code'      => $ref_code,
 				'voucher_value_usd'   => $voucher_usd,
 				'purchase_amount_usd' => $purchase_usd,
+				'original_amount'     => $original_amount,
+				'original_currency'   => $currency,
+				'exchange_rate'       => $exchange_rate,
 				'points_awarded'      => $points,
 				'points_balance'      => $new_balance,
 				'message'             => 'Redemption verified and logged successfully.',

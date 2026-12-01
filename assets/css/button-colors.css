@@ -3,11 +3,25 @@ html:root {
 	--accent: #13266E !important;
 }
 
-/* Default full-white page background across all pages */
+/* Note 9: Pure white (#FFFFFF) page & dashboard backgrounds across all pages */
 html,
 body,
-#c27-site-wrapper {
-	background: #ffffff;
+body.woocommerce-account,
+body.page-template,
+#c27-site-wrapper,
+.site-content,
+.c27-main-content,
+.mld-page,
+.mld-content,
+.mld-menu,
+.woocommerce-account .woocommerce,
+.woocommerce-MyAccount-content,
+.i-section.bg-light,
+section.i-section.explore-listings,
+.finder-container,
+.explore-classic-content {
+	background-color: #ffffff !important;
+	background: #ffffff !important;
 }
 
 /* Elementor & inline #6c1cff overrides */
@@ -102,6 +116,43 @@ header.c27-main-header.header.header-scroll .mobile-menu a span {
 	background: #13266E;
 }
 
-header.c27-main-header.header.header-scroll .logo img {
+header.c27-main-header.header.header-scroll .logo img,
+body:not(.home) header.c27-main-header.header .logo img {
 	filter: brightness(0) saturate(100%) invert(12%) sepia(100%) saturate(2000%) hue-rotate(221deg) brightness(85%);
+}
+
+/* Note 8: Interior pages always use a white navigation bar with legible #13266E text & icons */
+body:not(.home) header.c27-main-header.header .header-skin,
+body:not(.home) header.c27-main-header.header.header-dark-skin .header-skin {
+	background: #ffffff !important;
+	border-bottom: 1px solid #ebebeb !important;
+}
+
+body:not(.home) header.c27-main-header.header .i-nav > ul > li > a,
+body:not(.home) header.c27-main-header.header .i-nav > ul > li .submenu-toggle i,
+body:not(.home) header.c27-main-header.header .main-nav li.has-children:after,
+body:not(.home) header.c27-main-header.header .main-nav li.menu-item-has-children:after,
+body:not(.home) header.c27-main-header.header .user-area > a,
+body:not(.home) header.c27-main-header.header .user-area > span,
+body:not(.home) header.c27-main-header.header .user-area .user-profile-name,
+body:not(.home) header.c27-main-header.header .user-area .user-profile-name i,
+body:not(.home) header.c27-main-header.header .user-area a[data-toggle="modal"],
+body:not(.home) header.c27-main-header.header .user-area > i.user-area-icon,
+body:not(.home) header.c27-main-header.header .header-search input,
+body:not(.home) header.c27-main-header.header .header-search > i,
+body:not(.home) header.c27-main-header.header .view-cart-contents > span,
+body:not(.home) header.c27-main-header.header .chat-counter-container > span,
+body:not(.home) header.c27-main-header.header .search-trigger a i,
+body:not(.home) header.c27-main-header.header .mob-sign-in i,
+body:not(.home) header.c27-main-header.header .mobile-menu-lines i {
+	color: #13266E !important;
+}
+
+body:not(.home) header.c27-main-header.header .header-search input::placeholder {
+	color: #13266E !important;
+	opacity: 1;
+}
+
+body:not(.home) header.c27-main-header.header .mobile-menu a span {
+	background: #13266E !important;
 }

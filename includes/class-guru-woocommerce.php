@@ -18,14 +18,28 @@ class Guru_Engine_WooCommerce {
 		add_action( 'init', array( __CLASS__, 'register_account_endpoint' ) );
 		add_filter( 'woocommerce_get_query_vars', array( __CLASS__, 'add_query_vars' ) );
 		add_action( 'wp_loaded', array( __CLASS__, 'ensure_explorer_product' ) );
+		add_action( 'wp_loaded', array( __CLASS__, 'intercept_seeker_plus_registration' ), 5 );
 		add_action( 'template_redirect', array( __CLASS__, 'handle_direct_checkout_redirect' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'auto_login_on_order_received' ), 20 );
+		add_filter( 'pre_option_woocommerce_enable_guest_checkout', array( __CLASS__, 'allow_guest_checkout_for_pending' ) );
+		add_filter( 'woocommerce_checkout_get_value', array( __CLASS__, 'prefill_checkout_from_pending' ), 10, 2 );
+		add_action( 'woocommerce_checkout_order_created', array( __CLASS__, 'attach_pending_reg_to_order' ) );
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'add_account_menu_item' ) );
 		add_filter( 'wp_nav_menu_items', array( __CLASS__, 'add_mylisting_user_menu_item' ), 10, 2 );
 		add_action( 'woocommerce_account_explorer-card_endpoint', array( __CLASS__, 'render_account_card_tab' ) );
 		add_action( 'woocommerce_account_dashboard', array( __CLASS__, 'render_dashboard_card_widget' ) );
 
 		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'handle_order_completed' ) );
+		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'handle_order_completed' ) );
 		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'handle_order_completed' ) );
+
+		add_filter( 'body_class', array( __CLASS__, 'add_checkout_body_class' ) );
+		add_filter( 'woocommerce_checkout_fields', array( __CLASS__, 'filter_seeker_plus_checkout_fields' ) );
+		add_filter( 'woocommerce_order_button_text', array( __CLASS__, 'filter_order_button_text' ) );
+		add_action( 'woocommerce_checkout_before_customer_details', array( __CLASS__, 'render_checkout_editorial_header' ), 5 );
+		add_action( 'woocommerce_checkout_before_order_review', array( __CLASS__, 'render_navy_membership_summary' ), 5 );
+		add_action( 'woocommerce_review_order_before_submit', array( __CLASS__, 'render_checkout_terms_checkbox' ), 10 );
+		add_action( 'woocommerce_checkout_process', array( __CLASS__, 'validate_checkout_terms' ) );
 	}
 
 	/**
@@ -71,9 +85,28 @@ class Guru_Engine_WooCommerce {
 	}
 
 	/**
-	 * Renders the Explorer+ Digital Card & Points directly on the My Account Dashboard tab.
+	 * Renders role-appropriate overview directly on the My Account Dashboard tab.
 	 */
 	public static function render_dashboard_card_widget() {
+		$user_id = get_current_user_id();
+		$tier    = class_exists( 'Guru_Engine_Roles' ) ? Guru_Engine_Roles::get_user_tier( $user_id ) : 'seeker';
+
+		if ( 'guru_partner' === $tier ) {
+			echo '<div style="margin-top:20px; padding:20px; border:1px solid #e2e8f0; background:#ffffff;">';
+			echo '<h3 style="margin:0 0 8px; color:#13266E;">Guru Partner / Business Dashboard</h3>';
+			echo '<p style="margin:0;">Manage your approved listings, view Marketing Tools &amp; Analytics, and verify Seeker + Keys Redemptions from the navigation tabs above.</p>';
+			echo '</div>';
+			return;
+		}
+
+		if ( 'seeker' === $tier && ! current_user_can( 'manage_options' ) ) {
+			echo '<div style="margin-top:20px; padding:20px; border:1px solid #e2e8f0; background:#ffffff;">';
+			echo '<p style="margin:0 0 12px;">Current Account Type: <strong>Seeker (Free)</strong></p>';
+			echo '<a href="' . esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ) . '" class="buttons button-2" style="background:#13266E; color:#ffffff;">Switch To: Seeker + (US$199/yr)</a>';
+			echo '</div>';
+			return;
+		}
+
 		echo '<div style="margin-top:20px;">' . do_shortcode( '[guru_member_card]' ) . '</div>';
 	}
 
@@ -85,6 +118,9 @@ class Guru_Engine_WooCommerce {
 	public static function ensure_explorer_product() {
 		$product_id = (int) get_option( 'guru_explorer_product_id', 0 );
 		if ( $product_id > 0 && 'product' === get_post_type( $product_id ) && 'publish' === get_post_status( $product_id ) ) {
+			if ( 'Explorer+ Annual Membership' === get_the_title( $product_id ) ) {
+				wp_update_post( array( 'ID' => $product_id, 'post_title' => 'Seeker + Annual Membership' ) );
+			}
 			return $product_id;
 		}
 
@@ -93,14 +129,14 @@ class Guru_Engine_WooCommerce {
 		}
 
 		$product = new WC_Product_Simple();
-		$product->set_name( 'Explorer+ Annual Membership' );
+		$product->set_name( 'Seeker + Annual Membership' );
 		$product->set_status( 'publish' );
 		$product->set_catalog_visibility( 'hidden' );
 		$product->set_regular_price( '199.00' );
 		$product->set_price( '199.00' );
 		$product->set_virtual( true );
 		$product->set_sold_individually( true );
-		$product->set_description( 'Annual Explorer+ subscription ($199 USD/yr) unlocking Guru-Sponsored Vouchers, Partner Privileges, Dynamic QR Card, and Guru Points.' );
+		$product->set_description( 'Annual Seeker + membership (US$199/year) unlocking exclusive Keys, curated privileges, your Seeker + Blue Card, and Guru Points.' );
 
 		$new_id = $product->save();
 		if ( $new_id > 0 ) {
@@ -139,6 +175,31 @@ class Guru_Engine_WooCommerce {
 	}
 
 	/**
+	 * Auto-logs in the newly created Seeker+ customer when viewing their order-received page.
+	 */
+	public static function auto_login_on_order_received() {
+		if ( is_user_logged_in() || ! function_exists( 'is_order_received_page' ) || ! is_order_received_page() ) {
+			return;
+		}
+		$order_id = absint( get_query_var( 'order-received' ) );
+		$key      = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
+		if ( ! $order_id || '' === $key ) {
+			return;
+		}
+		$order = wc_get_order( $order_id );
+		if ( ! $order || ! hash_equals( $order->get_order_key(), $key ) ) {
+			return;
+		}
+		$user_id = (int) $order->get_user_id();
+		if ( $user_id > 0 && ( $order->has_status( array( 'processing', 'completed' ) ) || $order->get_meta( '_guru_membership_activated' ) ) ) {
+			if ( function_exists( 'wc_set_customer_auth_cookie' ) ) {
+				wc_set_customer_auth_cookie( $user_id );
+				wp_set_current_user( $user_id );
+			}
+		}
+	}
+
+	/**
 	 * Registers the /my-account/explorer-card/ rewrite endpoint.
 	 */
 	public static function register_account_endpoint() {
@@ -156,11 +217,11 @@ class Guru_Engine_WooCommerce {
 		foreach ( $items as $key => $label ) {
 			$new_items[ $key ] = $label;
 			if ( 'dashboard' === $key ) {
-				$new_items['explorer-card'] = __( 'Explorer+ Card & Points', 'thecaribbean-addon' );
+				$new_items['explorer-card'] = __( 'Blue Card', 'thecaribbean-addon' );
 			}
 		}
 		if ( ! isset( $new_items['explorer-card'] ) ) {
-			$new_items['explorer-card'] = __( 'Explorer+ Card & Points', 'thecaribbean-addon' );
+			$new_items['explorer-card'] = __( 'Blue Card', 'thecaribbean-addon' );
 		}
 		return $new_items;
 	}
@@ -187,6 +248,53 @@ class Guru_Engine_WooCommerce {
 		}
 
 		$user_id = (int) $order->get_user_id();
+		if ( $user_id <= 0 ) {
+			$token = (string) $order->get_meta( '_guru_pending_reg_token' );
+			if ( $token ) {
+				$pending = get_transient( 'guru_reg_' . $token );
+				if ( is_array( $pending ) && ! empty( $pending['email'] ) ) {
+					$existing = get_user_by( 'email', $pending['email'] );
+					if ( $existing ) {
+						$user_id = (int) $existing->ID;
+					} else {
+						$base_user = sanitize_user( current( explode( '@', $pending['email'] ) ), true );
+						if ( empty( $base_user ) ) {
+							$base_user = 'seeker';
+						}
+						$username = $base_user;
+						if ( username_exists( $username ) ) {
+							$username = $base_user . wp_rand( 100, 9999 );
+						}
+						$new_uid = wp_create_user( $username, $pending['password'], $pending['email'] );
+						if ( ! is_wp_error( $new_uid ) && $new_uid > 0 ) {
+							$user_id   = (int) $new_uid;
+							$full_name = trim( $pending['first_name'] . ' ' . $pending['last_name'] );
+							wp_update_user(
+								array(
+									'ID'           => $user_id,
+									'first_name'   => $pending['first_name'],
+									'last_name'    => $pending['last_name'],
+									'display_name' => $full_name ?: $username,
+									'role'         => 'customer',
+								)
+							);
+							if ( ! is_user_logged_in() && function_exists( 'wc_set_customer_auth_cookie' ) ) {
+								wc_set_customer_auth_cookie( $user_id );
+							}
+						}
+					}
+					if ( $user_id > 0 ) {
+						$order->set_customer_id( $user_id );
+						$order->save();
+						delete_transient( 'guru_reg_' . $token );
+						if ( function_exists( 'WC' ) && WC()->session ) {
+							WC()->session->set( 'guru_pending_seeker_plus', null );
+						}
+					}
+				}
+			}
+		}
+
 		if ( $user_id <= 0 ) {
 			return;
 		}
@@ -231,5 +339,303 @@ class Guru_Engine_WooCommerce {
 
 		$order->update_meta_data( '_guru_points_awarded_order', (string) $points );
 		$order->save();
+	}
+
+	/**
+	 * Intercepts Seeker+ registration before WooCommerce creates a user,
+	 * stores pending details in session, and redirects directly to Checkout.
+	 */
+	public static function intercept_seeker_plus_registration() {
+		if ( ! isset( $_POST['register'], $_POST['guru_register_tier'] ) ) {
+			return;
+		}
+		if ( 'seeker_plus' !== sanitize_key( wp_unslash( $_POST['guru_register_tier'] ) ) ) {
+			return;
+		}
+		if ( ! function_exists( 'WC' ) || ! function_exists( 'wc_get_checkout_url' ) ) {
+			return;
+		}
+
+		$nonce_val = isset( $_POST['woocommerce-register-nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['woocommerce-register-nonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce_val, 'woocommerce-register' ) ) {
+			return;
+		}
+
+		$email      = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+		$first_name = isset( $_POST['first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['first_name'] ) ) : '';
+		$last_name  = isset( $_POST['last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['last_name'] ) ) : '';
+		$password   = isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : '';
+
+		if ( empty( $_POST['guru_agree_terms'] ) ) {
+			unset( $_POST['register'] );
+			wc_add_notice( 'Please agree to the terms and the privacy policy to continue.', 'error' );
+			return;
+		}
+		if ( ! is_email( $email ) ) {
+			unset( $_POST['register'] );
+			wc_add_notice( 'Please provide a valid email address.', 'error' );
+			return;
+		}
+		if ( email_exists( $email ) ) {
+			unset( $_POST['register'] );
+			wc_add_notice( 'An account is already registered with your email address. Please log in.', 'error' );
+			return;
+		}
+		if ( '' === $password ) {
+			unset( $_POST['register'] );
+			wc_add_notice( 'Please enter an account password.', 'error' );
+			return;
+		}
+
+		$product_id = self::ensure_explorer_product();
+		if ( $product_id <= 0 ) {
+			return;
+		}
+
+		if ( null === WC()->session ) {
+			WC()->initialize_session();
+		}
+		WC()->session->set_customer_session_cookie( true );
+		WC()->session->set(
+			'guru_pending_seeker_plus',
+			array(
+				'first_name' => $first_name,
+				'last_name'  => $last_name,
+				'email'      => $email,
+				'password'   => $password,
+			)
+		);
+
+		if ( null === WC()->cart ) {
+			wc_load_cart();
+		}
+		WC()->cart->empty_cart();
+		WC()->cart->add_to_cart( $product_id, 1 );
+
+		wp_safe_redirect( wc_get_checkout_url() );
+		exit;
+	}
+
+	/**
+	 * Enables guest checkout when a pending Seeker+ registration is in session.
+	 *
+	 * @param mixed $val Option value.
+	 * @return string
+	 */
+	public static function allow_guest_checkout_for_pending( $val ) {
+		if ( function_exists( 'WC' ) && WC()->session && WC()->session->get( 'guru_pending_seeker_plus' ) ) {
+			return 'yes';
+		}
+		return $val;
+	}
+
+	/**
+	 * Pre-fills Checkout billing fields from pending Seeker+ registration.
+	 *
+	 * @param mixed  $value Current field value.
+	 * @param string $input Field key.
+	 * @return mixed
+	 */
+	public static function prefill_checkout_from_pending( $value, $input ) {
+		if ( ! empty( $value ) || ! function_exists( 'WC' ) || ! WC()->session ) {
+			return $value;
+		}
+		$pending = WC()->session->get( 'guru_pending_seeker_plus' );
+		if ( ! is_array( $pending ) ) {
+			return $value;
+		}
+		$map = array(
+			'billing_first_name' => 'first_name',
+			'billing_last_name'  => 'last_name',
+			'billing_email'      => 'email',
+		);
+		if ( isset( $map[ $input ] ) && ! empty( $pending[ $map[ $input ] ] ) ) {
+			return $pending[ $map[ $input ] ];
+		}
+		return $value;
+	}
+
+	/**
+	 * Attaches pending Seeker+ registration token to the WooCommerce order
+	 * so the user account is created only upon payment completion.
+	 *
+	 * @param WC_Order $order WooCommerce order.
+	 */
+	public static function attach_pending_reg_to_order( $order ) {
+		if ( ! $order || $order->get_user_id() > 0 || ! function_exists( 'WC' ) || ! WC()->session ) {
+			return;
+		}
+		$pending = WC()->session->get( 'guru_pending_seeker_plus' );
+		if ( is_array( $pending ) && ! empty( $pending['email'] ) ) {
+			$token = wp_generate_password( 20, false, false );
+			set_transient( 'guru_reg_' . $token, $pending, 2 * HOUR_IN_SECONDS );
+			$order->update_meta_data( '_guru_pending_reg_token', $token );
+			$order->save();
+		}
+	}
+
+	/**
+	 * Checks whether the current WooCommerce Checkout is for Seeker+ membership.
+	 *
+	 * @return bool
+	 */
+	public static function is_seeker_plus_checkout() {
+		if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+			return false;
+		}
+		$membership_id = (int) get_option( 'guru_explorer_product_id', 0 );
+		if ( $membership_id <= 0 ) {
+			return false;
+		}
+		foreach ( WC()->cart->get_cart() as $item ) {
+			if ( (int) $item['product_id'] === $membership_id ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Adds body class for Seeker+ editorial checkout styling.
+	 *
+	 * @param array $classes Body classes.
+	 * @return array
+	 */
+	public static function add_checkout_body_class( $classes ) {
+		if ( self::is_seeker_plus_checkout() ) {
+			$classes[] = 'guru-seeker-plus-checkout';
+		}
+		return $classes;
+	}
+
+	/**
+	 * Simplifies Checkout fields to First Name, Last Name, Email & Country for Seeker+ membership.
+	 *
+	 * @param array $fields Checkout fields.
+	 * @return array
+	 */
+	public static function filter_seeker_plus_checkout_fields( $fields ) {
+		if ( ! self::is_seeker_plus_checkout() ) {
+			return $fields;
+		}
+
+		$keep_billing = array( 'billing_first_name', 'billing_last_name', 'billing_email', 'billing_country' );
+		if ( isset( $fields['billing'] ) ) {
+			foreach ( $fields['billing'] as $key => $cfg ) {
+				if ( ! in_array( $key, $keep_billing, true ) ) {
+					unset( $fields['billing'][ $key ] );
+				}
+			}
+		}
+		unset( $fields['order']['order_comments'] );
+		return $fields;
+	}
+
+	/**
+	 * Sets editorial order button text on Seeker+ checkout.
+	 *
+	 * @param string $text Default button text.
+	 * @return string
+	 */
+	public static function filter_order_button_text( $text ) {
+		if ( self::is_seeker_plus_checkout() ) {
+			return 'Join Seeker+ · US$199';
+		}
+		return $text;
+	}
+
+	/**
+	 * Renders "SEEKER+ / Join Seeker+" header above checkout form.
+	 */
+	public static function render_checkout_editorial_header() {
+		if ( ! self::is_seeker_plus_checkout() ) {
+			return;
+		}
+		echo '<div class="guru-ed-checkout-head">';
+		echo '<div class="guru-ed-eyebrow">Seeker+</div>';
+		echo '<h1 class="guru-ed-title" style="font-size:34px; margin-bottom:20px;">Join Seeker+</h1>';
+		echo '</div>';
+		echo '<style id="guru-seeker-plus-checkout-fix">
+			body.guru-seeker-plus-checkout .ts-billing-details.element,
+			body.guru-seeker-plus-checkout #customer_details,
+			body.guru-seeker-plus-checkout #customer_details > .col-1,
+			body.guru-seeker-plus-checkout #customer_details .woocommerce-billing-fields,
+			body.guru-seeker-plus-checkout #customer_details .woocommerce-billing-fields__field-wrapper {
+				display: block !important;
+				width: 100% !important;
+				max-width: 100% !important;
+				min-width: 100% !important;
+				float: none !important;
+				flex: 1 1 100% !important;
+				margin: 0 !important;
+				padding: 0 !important;
+				box-shadow: none !important;
+				background: transparent !important;
+				border: none !important;
+				box-sizing: border-box !important;
+			}
+			body.guru-seeker-plus-checkout .ts-billing-details.element {
+				grid-column: 1 !important;
+				grid-row: 2 !important;
+			}
+			body.guru-seeker-plus-checkout #customer_details .woocommerce-billing-fields__field-wrapper {
+				display: flex !important;
+				flex-wrap: wrap !important;
+				gap: 0 20px !important;
+			}
+		</style>';
+	}
+
+	/**
+	 * Renders the navy "YOUR MEMBERSHIP / Seeker+" summary card in the right checkout column.
+	 */
+	public static function render_navy_membership_summary() {
+		if ( ! self::is_seeker_plus_checkout() ) {
+			return;
+		}
+		?>
+		<div class="guru-checkout-navy-card">
+			<div class="guru-ed-eyebrow" style="color:#bfdbfe;">Your Membership</div>
+			<h3>Seeker+</h3>
+			<p class="guru-chk-sub">12 months from activation</p>
+			<ul class="guru-chk-perks">
+				<li>Keys at Guru Partners</li>
+				<li>Guru Points</li>
+				<li>The Seeker+ Blue Card</li>
+				<li>Direct messages with Guru Partners</li>
+			</ul>
+			<div class="guru-chk-total">
+				<span>Total</span>
+				<strong>US$199</strong>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Renders required Seeker+ Terms & Privacy checkbox above Place Order button.
+	 */
+	public static function render_checkout_terms_checkbox() {
+		if ( ! self::is_seeker_plus_checkout() ) {
+			return;
+		}
+		?>
+		<label class="guru-chk-terms" style="display:flex; align-items:center; gap:10px; margin:16px 0 18px; font-size:13px; color:#475569; cursor:pointer;">
+			<input type="checkbox" name="guru_checkout_terms" value="1" required style="width:16px; height:16px; margin:0; accent-color:#13266E; flex-shrink:0;" />
+			<span>I agree to the terms of Seeker+ and the privacy policy.</span>
+		</label>
+		<?php
+	}
+
+	/**
+	 * Server-side validation for Seeker+ checkout terms checkbox.
+	 */
+	public static function validate_checkout_terms() {
+		if ( self::is_seeker_plus_checkout() && empty( $_POST['guru_checkout_terms'] ) ) {
+			wc_add_notice( 'Please agree to the terms of Seeker+ and the privacy policy.', 'error' );
+		}
 	}
 }

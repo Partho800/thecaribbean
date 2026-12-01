@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Guru_Engine_DB {
 
-	const DB_VERSION = '1.0.0';
+	const DB_VERSION = '1.1.0';
 
 	/**
 	 * Initializes DB hooks.
@@ -60,6 +60,9 @@ class Guru_Engine_DB {
 			offer_type enum('guru_funded_voucher','partner_perk','standard_purchase') NOT NULL,
 			voucher_value_usd decimal(10,2) NOT NULL DEFAULT '0.00',
 			purchase_amount_usd decimal(10,2) NOT NULL DEFAULT '0.00',
+			original_amount decimal(10,2) DEFAULT NULL,
+			original_currency varchar(10) NOT NULL DEFAULT 'USD',
+			exchange_rate decimal(12,6) NOT NULL DEFAULT '1.000000',
 			points_awarded int(11) NOT NULL DEFAULT 0,
 			redemption_method enum('qr_scan','member_device_pin') NOT NULL,
 			payout_status enum('not_applicable','pending_payout','paid') NOT NULL DEFAULT 'not_applicable',
@@ -206,13 +209,37 @@ class Guru_Engine_DB {
 		$pool_total    = (float) get_post_meta( $listing_id, '_guru_voucher_pool_total', true );
 		$partner_text  = trim( (string) get_post_meta( $listing_id, '_guru_partner_privilege_text', true ) );
 		$has_pin       = ! empty( get_post_meta( $listing_id, '_guru_merchant_pin', true ) );
+		$raw_keys      = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+		$keys          = array();
 
-		$voucher_available = ( $unit_value > 0 && $pool_remain >= $unit_value );
+		if ( is_array( $raw_keys ) && ! empty( $raw_keys ) ) {
+			foreach ( $raw_keys as $row ) {
+				$k_val = isset( $row['value_usd'] ) ? round( (float) $row['value_usd'], 2 ) : 0.0;
+				$k_qty = isset( $row['qty'] ) ? absint( $row['qty'] ) : 0;
+				if ( $k_val > 0 && $k_qty > 0 && $pool_remain >= $k_val ) {
+					$keys[] = array(
+						'value_usd' => $k_val,
+						'qty'       => $k_qty,
+					);
+				}
+			}
+		} elseif ( $unit_value > 0 && $pool_remain >= $unit_value ) {
+			$keys[] = array(
+				'value_usd' => $unit_value,
+				'qty'       => (int) floor( $pool_remain / $unit_value ),
+			);
+		}
+
+		$voucher_available = ! empty( $keys );
+		if ( $voucher_available && $unit_value <= 0 ) {
+			$unit_value = $keys[0]['value_usd'];
+		}
 
 		return array(
 			'listing_id'        => (int) $listing_id,
 			'listing_title'     => get_the_title( $listing_id ),
 			'has_pin'           => $has_pin,
+			'keys'              => $keys,
 			'guru_voucher'      => array(
 				'available'      => $voucher_available,
 				'value_usd'      => $unit_value,
@@ -224,7 +251,95 @@ class Guru_Engine_DB {
 				'available'   => ( '' !== $partner_text ),
 				'description' => $partner_text,
 			),
-			'points_earn_rate'  => '1 point per $10 USD spent',
 		);
+	}
+
+	/**
+	 * Returns supported Caribbean & USD currencies for merchant verification.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_supported_currencies() {
+		return array(
+			'USD' => 'USD — US Dollar ($)',
+			'XCD' => 'XCD — East Caribbean Dollar (EC$)',
+			'TTD' => 'TTD — Trinidad & Tobago Dollar (TT$)',
+			'BBD' => 'BBD — Barbadian Dollar (Bds$)',
+			'JMD' => 'JMD — Jamaican Dollar (J$)',
+			'BSD' => 'BSD — Bahamian Dollar (B$)',
+			'BZD' => 'BZD — Belize Dollar (BZ$)',
+			'KYD' => 'KYD — Cayman Islands Dollar (CI$)',
+			'AWG' => 'AWG — Aruban Florin (Afl.)',
+			'ANG' => 'ANG — Netherlands Antillean Guilder (NAf.)',
+			'GYD' => 'GYD — Guyanese Dollar (G$)',
+			'DOP' => 'DOP — Dominican Peso (RD$)',
+		);
+	}
+
+	/**
+	 * Resolves exchange rate (local currency units per 1 USD).
+	 * Uses official fixed pegs where applicable, and live FX API for floating currencies.
+	 * Never substitutes an assumed rate if retrieval/validation fails.
+	 *
+	 * @param string $currency 3-letter ISO currency code.
+	 * @return float|WP_Error
+	 */
+	public static function get_exchange_rate_to_usd( $currency ) {
+		$currency = strtoupper( sanitize_text_field( (string) $currency ) );
+		$supported = self::get_supported_currencies();
+		if ( ! isset( $supported[ $currency ] ) ) {
+			return new WP_Error( 'unsupported_currency', 'Unsupported transaction currency.', array( 'status' => 400 ) );
+		}
+
+		// Fixed USD pegs (local units per US$1).
+		$fixed_pegs = array(
+			'USD' => 1.0,
+			'XCD' => 2.70,
+			'BBD' => 2.00,
+			'BSD' => 1.00,
+			'BZD' => 2.00,
+			'AWG' => 1.79,
+			'ANG' => 1.79,
+			'KYD' => 0.833333,
+		);
+
+		if ( isset( $fixed_pegs[ $currency ] ) ) {
+			return (float) $fixed_pegs[ $currency ];
+		}
+
+		$rates = get_transient( 'guru_usd_fx_rates' );
+		if ( ! is_array( $rates ) || empty( $rates[ $currency ] ) ) {
+			$response = wp_remote_get(
+				'https://open.er-api.com/v6/latest/USD',
+				array( 'timeout' => 8 )
+			);
+			if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+				return new WP_Error(
+					'fx_rate_unavailable',
+					sprintf( 'Unable to retrieve live exchange rate for %s. Please retry.', $currency ),
+					array( 'status' => 503 )
+				);
+			}
+			$body = json_decode( wp_remote_retrieve_body( $response ), true );
+			if ( empty( $body['result'] ) || 'success' !== $body['result'] || empty( $body['rates'] ) || ! is_array( $body['rates'] ) ) {
+				return new WP_Error(
+					'fx_rate_invalid',
+					sprintf( 'Exchange rate validation failed for %s. Please retry.', $currency ),
+					array( 'status' => 503 )
+				);
+			}
+			$rates = $body['rates'];
+			set_transient( 'guru_usd_fx_rates', $rates, 6 * HOUR_IN_SECONDS );
+		}
+
+		if ( empty( $rates[ $currency ] ) || (float) $rates[ $currency ] <= 0 ) {
+			return new WP_Error(
+				'fx_rate_missing',
+				sprintf( 'Valid exchange rate not available for %s. Please retry.', $currency ),
+				array( 'status' => 503 )
+			);
+		}
+
+		return (float) $rates[ $currency ];
 	}
 }

@@ -27,7 +27,37 @@ function thecaribbean_enqueue_button_colors() {
 		$version
 	);
 
+	$sharp_rel = 'assets/css/sharp-corners.css';
+	$sharp_abs = plugin_dir_path( __FILE__ ) . $sharp_rel;
+	$sharp_ver = file_exists( $sharp_abs ) ? (string) filemtime( $sharp_abs ) : '1.0.0';
+	wp_enqueue_style(
+		'thecaribbean-sharp-corners',
+		plugin_dir_url( __FILE__ ) . $sharp_rel,
+		array( 'thecaribbean-button-colors' ),
+		$sharp_ver
+	);
+
+	$ed_rel = 'assets/css/editorial-design.css';
+	$ed_abs = plugin_dir_path( __FILE__ ) . $ed_rel;
+	$ed_ver = file_exists( $ed_abs ) ? (string) filemtime( $ed_abs ) : '1.0.0';
+	wp_enqueue_style(
+		'thecaribbean-editorial-design',
+		plugin_dir_url( __FILE__ ) . $ed_rel,
+		array( 'thecaribbean-sharp-corners' ),
+		$ed_ver
+	);
+
 	if ( is_front_page() ) {
+		$home_rel = 'assets/css/home-spacing.css';
+		$home_abs = plugin_dir_path( __FILE__ ) . $home_rel;
+		$home_ver = file_exists( $home_abs ) ? (string) filemtime( $home_abs ) : '1.0.0';
+		wp_enqueue_style(
+			'thecaribbean-home-spacing',
+			plugin_dir_url( __FILE__ ) . $home_rel,
+			array( 'thecaribbean-button-colors' ),
+			$home_ver
+		);
+
 		$mobile_rel = 'assets/css/mobile-home.css';
 		$mobile_abs = plugin_dir_path( __FILE__ ) . $mobile_rel;
 		$mobile_ver = file_exists( $mobile_abs ) ? (string) filemtime( $mobile_abs ) : '1.0.0';
@@ -126,19 +156,26 @@ add_filter( 'get_post_metadata', 'thecaribbean_sync_area_unit_to_sqft', 10, 4 );
 
 // Load Guru Engine modules.
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-db.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-roles.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-admin.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-rest.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-woocommerce.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-frontend.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-invitations.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-rewards.php';
 
 Guru_Engine_DB::init();
+Guru_Engine_Roles::init();
 Guru_Engine_Admin::init();
 Guru_Engine_REST::init();
 Guru_Engine_WooCommerce::init();
 Guru_Engine_Frontend::init();
+Guru_Engine_Invitations::init();
+Guru_Engine_Rewards::init();
 
 register_activation_hook( __FILE__, function () {
 	Guru_Engine_DB::create_tables();
+	Guru_Engine_Roles::register_roles_and_endpoints();
 	Guru_Engine_WooCommerce::register_account_endpoint();
 	Guru_Engine_WooCommerce::ensure_explorer_product();
 	flush_rewrite_rules();

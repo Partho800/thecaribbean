@@ -1,0 +1,505 @@
+<?php
+/**
+ * Note 11: Guru Points Rewards Portal — Curated Rewards Store, Redemption & Admin Fulfillment.
+ *
+ * @package TheCaribbeanAddon
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Guru_Engine_Rewards {
+
+	const DB_VERSION = '1.0.0';
+
+	/**
+	 * Registers hooks.
+	 */
+	public static function init() {
+		add_action( 'plugins_loaded', array( __CLASS__, 'maybe_create_table' ) );
+		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
+		add_action( 'init', array( __CLASS__, 'ensure_rewards_page' ), 20 );
+		add_shortcode( 'guru_rewards_portal', array( __CLASS__, 'render_portal_shortcode' ) );
+
+		add_action( 'admin_post_guru_redeem_reward', array( __CLASS__, 'handle_redeem_reward' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ), 25 );
+		add_action( 'admin_post_guru_save_reward_item', array( __CLASS__, 'handle_admin_save_reward' ) );
+		add_action( 'admin_post_guru_fulfill_reward', array( __CLASS__, 'handle_admin_fulfill' ) );
+	}
+
+	/**
+	 * Returns reward redemptions table name.
+	 *
+	 * @return string
+	 */
+	public static function table_name() {
+		global $wpdb;
+		return $wpdb->prefix . 'guru_reward_redemptions';
+	}
+
+	/**
+	 * Creates reward redemptions table if needed.
+	 */
+	public static function maybe_create_table() {
+		if ( get_option( 'guru_rewards_db_version' ) === self::DB_VERSION ) {
+			return;
+		}
+		global $wpdb;
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		$table   = self::table_name();
+		$charset = $wpdb->get_charset_collate();
+		$sql     = "CREATE TABLE {$table} (
+			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			reference_code varchar(24) NOT NULL,
+			user_id bigint(20) UNSIGNED NOT NULL,
+			reward_id bigint(20) UNSIGNED NOT NULL,
+			reward_title varchar(255) NOT NULL,
+			points_spent int(11) NOT NULL DEFAULT 0,
+			status varchar(24) NOT NULL DEFAULT 'pending',
+			created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY user_id (user_id),
+			KEY reward_id (reward_id)
+		) {$charset};";
+		dbDelta( $sql );
+		update_option( 'guru_rewards_db_version', self::DB_VERSION );
+	}
+
+	/**
+	 * Registers internal CPT for curated rewards.
+	 */
+	public static function register_post_type() {
+		register_post_type(
+			'guru_reward',
+			array(
+				'label'        => 'Guru Rewards',
+				'public'       => false,
+				'show_ui'      => false,
+				'supports'     => array( 'title', 'editor', 'thumbnail' ),
+				'map_meta_cap' => true,
+			)
+		);
+	}
+
+	/**
+	 * Ensures /rewards/ page exists.
+	 */
+	public static function ensure_rewards_page() {
+		$pid = (int) get_option( 'guru_rewards_page_id', 0 );
+		if ( $pid > 0 && 'page' === get_post_type( $pid ) && 'publish' === get_post_status( $pid ) ) {
+			return;
+		}
+		$existing = get_page_by_path( 'rewards' );
+		if ( $existing ) {
+			update_option( 'guru_rewards_page_id', (int) $existing->ID );
+			return;
+		}
+		$new_id = wp_insert_post(
+			array(
+				'post_title'   => 'Guru Points Rewards Store',
+				'post_name'    => 'rewards',
+				'post_status'  => 'publish',
+				'post_type'    => 'page',
+				'post_content' => '[guru_rewards_portal]',
+			)
+		);
+		if ( $new_id && ! is_wp_error( $new_id ) ) {
+			update_option( 'guru_rewards_page_id', (int) $new_id );
+		}
+	}
+
+	/**
+	 * Returns URL of the Rewards Portal page.
+	 *
+	 * @return string
+	 */
+	public static function get_portal_url() {
+		$pid = (int) get_option( 'guru_rewards_page_id', 0 );
+		if ( $pid > 0 ) {
+			$url = get_permalink( $pid );
+			if ( $url ) {
+				return $url;
+			}
+		}
+		return home_url( '/rewards/' );
+	}
+
+	/**
+	 * Renders the [guru_rewards_portal] storefront for Seeker + members.
+	 *
+	 * @return string
+	 */
+	public static function render_portal_shortcode() {
+		$is_logged_in = is_user_logged_in();
+		$user_id      = get_current_user_id();
+		$status       = $is_logged_in ? Guru_Engine_DB::get_member_status( $user_id ) : array( 'valid' => false );
+		$points       = $is_logged_in ? (int) get_user_meta( $user_id, '_guru_points_balance', true ) : 0;
+
+		$rewards = get_posts(
+			array(
+				'post_type'      => 'guru_reward',
+				'post_status'    => 'publish',
+				'posts_per_page' => 100,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+
+		$msg = isset( $_GET['reward_msg'] ) ? sanitize_key( wp_unslash( $_GET['reward_msg'] ) ) : '';
+		ob_start();
+		?>
+		<div class="guru-rewards-portal" style="max-width:1100px; margin:30px auto; padding:0 16px;">
+			<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid #e2e8f0; padding-bottom:16px; margin-bottom:24px;">
+				<div>
+					<h2 style="margin:0; color:#13266E;">Guru Points Rewards Store</h2>
+					<p style="margin:4px 0 0; color:#64748b;">Curated rewards exclusively redeemable with Guru Points by Seeker + members.</p>
+				</div>
+				<?php if ( $is_logged_in && $status['valid'] ) : ?>
+					<div style="background:#13266E; color:#ffffff; padding:10px 18px; font-weight:600;">
+						Your Balance: <?php echo number_format( $points ); ?> Guru Points
+					</div>
+				<?php else : ?>
+					<a href="<?php echo esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ); ?>" class="button" style="background:#13266E; color:#ffffff; padding:10px 18px; text-decoration:none; font-weight:600;">
+						Join Seeker + (US$199/yr)
+					</a>
+				<?php endif; ?>
+			</div>
+
+			<?php if ( 'redeemed' === $msg ) : ?>
+				<div style="background:#ecfdf5; border:1px solid #10b981; color:#065f46; padding:12px 16px; margin-bottom:18px;">
+					Reward redeemed successfully! Your Guru Points balance has been updated.
+				</div>
+			<?php elseif ( 'insufficient_points' === $msg ) : ?>
+				<div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:12px 16px; margin-bottom:18px;">
+					You do not have enough Guru Points for this reward yet.
+				</div>
+			<?php elseif ( 'out_of_stock' === $msg ) : ?>
+				<div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:12px 16px; margin-bottom:18px;">
+					This reward is currently out of stock.
+				</div>
+			<?php elseif ( 'limit_reached' === $msg ) : ?>
+				<div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:12px 16px; margin-bottom:18px;">
+					You have already reached the redemption limit for this reward.
+				</div>
+			<?php endif; ?>
+
+			<?php if ( empty( $rewards ) ) : ?>
+				<p style="color:#64748b;">Curated rewards will be added soon. Check back shortly!</p>
+			<?php else : ?>
+				<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:20px;">
+					<?php foreach ( $rewards as $r ) : ?>
+						<?php
+						$pts_req  = (int) get_post_meta( $r->ID, '_guru_reward_points', true );
+						$stock    = (int) get_post_meta( $r->ID, '_guru_reward_stock', true );
+						$img_url  = (string) get_post_meta( $r->ID, '_guru_reward_image', true );
+						$limit    = (int) get_post_meta( $r->ID, '_guru_reward_limit_per_user', true );
+						$can_buy  = ( $is_logged_in && $status['valid'] && $stock > 0 && $points >= $pts_req );
+						?>
+						<div style="background:#ffffff; border:1px solid #e2e8f0; display:flex; flex-direction:column;">
+							<?php if ( $img_url ) : ?>
+								<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" style="width:100%; height:180px; object-fit:cover; display:block;" />
+							<?php else : ?>
+								<div style="width:100%; height:180px; background:#f1f5f9; display:flex; align-items:center; justify-content:center; color:#64748b; font-weight:600;">Seeker + Reward</div>
+							<?php endif; ?>
+							<div style="padding:16px; flex:1; display:flex; flex-direction:column;">
+								<h4 style="margin:0 0 6px; color:#0f172a;"><?php echo esc_html( $r->post_title ); ?></h4>
+								<p style="margin:0 0 12px; color:#475569; font-size:13px; flex:1;"><?php echo esc_html( wp_strip_all_tags( $r->post_content ) ); ?></p>
+								<div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:12px; color:#13266E; font-weight:600;">
+									<span><?php echo number_format( $pts_req ); ?> Guru Points</span>
+									<span style="color:#64748b; font-weight:400;">
+										<?php echo $stock > 0 ? esc_html( $stock . ' in stock' ) : 'Out of stock'; ?>
+										<?php echo $limit > 0 ? ' &bull; Limit ' . (int) $limit : ''; ?>
+									</span>
+								</div>
+								<?php if ( $is_logged_in && $status['valid'] ) : ?>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+										<input type="hidden" name="action" value="guru_redeem_reward" />
+										<input type="hidden" name="reward_id" value="<?php echo (int) $r->ID; ?>" />
+										<?php wp_nonce_field( 'guru_redeem_reward_' . $r->ID ); ?>
+										<button type="submit" <?php disabled( ! $can_buy ); ?> style="width:100%; padding:10px; background:<?php echo $can_buy ? '#13266E' : '#94a3b8'; ?>; color:#ffffff; border:none; font-weight:600; cursor:<?php echo $can_buy ? 'pointer' : 'not-allowed'; ?>;">
+											<?php
+											if ( $stock <= 0 ) {
+												echo 'Out of Stock';
+											} elseif ( $points < $pts_req ) {
+												echo 'Need ' . number_format( $pts_req - $points ) . ' More Points';
+											} else {
+												echo 'Redeem with Guru Points';
+											}
+											?>
+										</button>
+									</form>
+								<?php else : ?>
+									<a href="<?php echo esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ); ?>" style="display:block; text-align:center; padding:10px; background:#13266E; color:#ffffff; text-decoration:none; font-weight:600;">
+										Seeker + Required
+									</a>
+								<?php endif; ?>
+							</div>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Handles reward redemption with Guru Points.
+	 */
+	public static function handle_redeem_reward() {
+		if ( ! is_user_logged_in() ) {
+			wp_safe_redirect( wp_login_url( self::get_portal_url() ) );
+			exit;
+		}
+
+		$reward_id = isset( $_POST['reward_id'] ) ? absint( $_POST['reward_id'] ) : 0;
+		check_admin_referer( 'guru_redeem_reward_' . $reward_id );
+
+		$user_id = get_current_user_id();
+		$status  = Guru_Engine_DB::get_member_status( $user_id );
+		if ( ! $status['valid'] || 'guru_reward' !== get_post_type( $reward_id ) ) {
+			wp_safe_redirect( self::get_portal_url() );
+			exit;
+		}
+
+		$pts_req = (int) get_post_meta( $reward_id, '_guru_reward_points', true );
+		$stock   = (int) get_post_meta( $reward_id, '_guru_reward_stock', true );
+		$limit   = (int) get_post_meta( $reward_id, '_guru_reward_limit_per_user', true );
+		$balance = (int) get_user_meta( $user_id, '_guru_points_balance', true );
+
+		if ( $stock <= 0 ) {
+			wp_safe_redirect( add_query_arg( 'reward_msg', 'out_of_stock', self::get_portal_url() ) );
+			exit;
+		}
+
+		if ( $balance < $pts_req ) {
+			wp_safe_redirect( add_query_arg( 'reward_msg', 'insufficient_points', self::get_portal_url() ) );
+			exit;
+		}
+
+		global $wpdb;
+		$table = self::table_name();
+
+		if ( $limit > 0 ) {
+			$used = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND reward_id = %d",
+					$user_id,
+					$reward_id
+				)
+			);
+			if ( $used >= $limit ) {
+				wp_safe_redirect( add_query_arg( 'reward_msg', 'limit_reached', self::get_portal_url() ) );
+				exit;
+			}
+		}
+
+		update_user_meta( $user_id, '_guru_points_balance', max( 0, $balance - $pts_req ) );
+		update_post_meta( $reward_id, '_guru_reward_stock', max( 0, $stock - 1 ) );
+
+		$ref = 'RWD-' . strtoupper( wp_generate_password( 6, false, false ) );
+		$wpdb->insert(
+			$table,
+			array(
+				'reference_code' => $ref,
+				'user_id'        => $user_id,
+				'reward_id'      => $reward_id,
+				'reward_title'   => get_the_title( $reward_id ),
+				'points_spent'   => $pts_req,
+				'status'         => 'pending',
+				'created_at'     => current_time( 'mysql' ),
+			),
+			array( '%s', '%d', '%d', '%s', '%d', '%s', '%s' )
+		);
+
+		wp_safe_redirect( add_query_arg( 'reward_msg', 'redeemed', self::get_portal_url() ) );
+		exit;
+	}
+
+	/**
+	 * Registers WP Admin > Guru Engine > Rewards Store submenu.
+	 */
+	public static function register_admin_menu() {
+		add_submenu_page(
+			'guru-engine-payouts',
+			'Rewards Store',
+			'Rewards Store',
+			'manage_options',
+			'guru-engine-rewards',
+			array( __CLASS__, 'render_admin_page' )
+		);
+	}
+
+	/**
+	 * Renders WP Admin > Guru Engine > Rewards Store management & redemptions.
+	 */
+	public static function render_admin_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$table       = self::table_name();
+		$rewards     = get_posts(
+			array(
+				'post_type'      => 'guru_reward',
+				'post_status'    => 'publish',
+				'posts_per_page' => 100,
+			)
+		);
+		$redemptions = $wpdb->get_results(
+			"SELECT r.*, u.display_name, u.user_email
+			FROM {$table} r
+			LEFT JOIN {$wpdb->users} u ON u.ID = r.user_id
+			ORDER BY r.id DESC
+			LIMIT 100"
+		);
+		?>
+		<div class="wrap">
+			<h1>Guru Points Rewards Store</h1>
+			<p>Portal URL: <a href="<?php echo esc_url( self::get_portal_url() ); ?>" target="_blank"><?php echo esc_html( self::get_portal_url() ); ?></a></p>
+
+			<h2>Add New Reward</h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="background:#fff; border:1px solid #ccd0d4; padding:16px; max-width:760px; display:grid; gap:10px;">
+				<input type="hidden" name="action" value="guru_save_reward_item" />
+				<?php wp_nonce_field( 'guru_save_reward_item' ); ?>
+				<input type="text" name="title" required placeholder="Reward Product Name" class="regular-text" style="width:100%;" />
+				<input type="url" name="image_url" placeholder="Product Image URL (https://...)" class="regular-text" style="width:100%;" />
+				<textarea name="description" rows="2" placeholder="Short description..." style="width:100%;"></textarea>
+				<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+					<input type="number" name="points_required" min="1" required placeholder="Points Required (e.g. 100)" />
+					<input type="number" name="stock" min="0" required placeholder="Stock Qty (e.g. 10)" />
+					<input type="number" name="limit_per_user" min="0" placeholder="Limit/Member (0 = unlimited)" />
+				</div>
+				<div><button type="submit" class="button button-primary">Add Reward</button></div>
+			</form>
+
+			<h2 style="margin-top:24px;">Active Rewards</h2>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<th>Product</th>
+						<th>Points Required</th>
+						<th>Stock</th>
+						<th>Limit / Member</th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $rewards ) ) : ?>
+						<tr><td colspan="4">No rewards added yet.</td></tr>
+					<?php else : ?>
+						<?php foreach ( $rewards as $r ) : ?>
+							<tr>
+								<td><strong><?php echo esc_html( $r->post_title ); ?></strong></td>
+								<td><?php echo number_format( (int) get_post_meta( $r->ID, '_guru_reward_points', true ) ); ?> pts</td>
+								<td><?php echo (int) get_post_meta( $r->ID, '_guru_reward_stock', true ); ?></td>
+								<td><?php $lim = (int) get_post_meta( $r->ID, '_guru_reward_limit_per_user', true ); echo $lim > 0 ? $lim : 'Unlimited'; ?></td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+
+			<h2 style="margin-top:24px;">Reward Redemptions</h2>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<th>Reference</th>
+						<th>Member</th>
+						<th>Reward</th>
+						<th>Points Spent</th>
+						<th>Status</th>
+						<th>Date</th>
+						<th>Action</th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $redemptions ) ) : ?>
+						<tr><td colspan="7">No reward redemptions yet.</td></tr>
+					<?php else : ?>
+						<?php foreach ( $redemptions as $red ) : ?>
+							<tr>
+								<td><code><?php echo esc_html( $red->reference_code ); ?></code></td>
+								<td><?php echo esc_html( $red->display_name ?: '#' . $red->user_id ); ?><br><small><?php echo esc_html( $red->user_email ); ?></small></td>
+								<td><?php echo esc_html( $red->reward_title ); ?></td>
+								<td><?php echo number_format( (int) $red->points_spent ); ?> pts</td>
+								<td><strong><?php echo esc_html( ucfirst( $red->status ) ); ?></strong></td>
+								<td><?php echo esc_html( $red->created_at ); ?></td>
+								<td>
+									<?php if ( 'pending' === $red->status ) : ?>
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+											<input type="hidden" name="action" value="guru_fulfill_reward" />
+											<input type="hidden" name="redemption_id" value="<?php echo (int) $red->id; ?>" />
+											<?php wp_nonce_field( 'guru_fulfill_reward_' . $red->id ); ?>
+											<button type="submit" class="button">Mark Fulfilled</button>
+										</form>
+									<?php else : ?>
+										Fulfilled
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Saves a new reward item from WP Admin.
+	 */
+	public static function handle_admin_save_reward() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		check_admin_referer( 'guru_save_reward_item' );
+
+		$title = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		$desc  = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';
+		$img   = isset( $_POST['image_url'] ) ? esc_url_raw( wp_unslash( $_POST['image_url'] ) ) : '';
+		$pts   = isset( $_POST['points_required'] ) ? max( 1, absint( $_POST['points_required'] ) ) : 100;
+		$stock = isset( $_POST['stock'] ) ? max( 0, absint( $_POST['stock'] ) ) : 0;
+		$limit = isset( $_POST['limit_per_user'] ) ? max( 0, absint( $_POST['limit_per_user'] ) ) : 0;
+
+		if ( $title ) {
+			$pid = wp_insert_post(
+				array(
+					'post_type'    => 'guru_reward',
+					'post_status'  => 'publish',
+					'post_title'   => $title,
+					'post_content' => $desc,
+				)
+			);
+			if ( $pid && ! is_wp_error( $pid ) ) {
+				update_post_meta( $pid, '_guru_reward_image', $img );
+				update_post_meta( $pid, '_guru_reward_points', $pts );
+				update_post_meta( $pid, '_guru_reward_stock', $stock );
+				update_post_meta( $pid, '_guru_reward_limit_per_user', $limit );
+			}
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-rewards' ) );
+		exit;
+	}
+
+	/**
+	 * Marks a reward redemption as fulfilled.
+	 */
+	public static function handle_admin_fulfill() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		$id = isset( $_POST['redemption_id'] ) ? absint( $_POST['redemption_id'] ) : 0;
+		check_admin_referer( 'guru_fulfill_reward_' . $id );
+
+		if ( $id > 0 ) {
+			global $wpdb;
+			$wpdb->update( self::table_name(), array( 'status' => 'fulfilled' ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-rewards' ) );
+		exit;
+	}
+}

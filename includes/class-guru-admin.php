@@ -26,6 +26,7 @@ class Guru_Engine_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ) );
 		add_action( 'admin_post_guru_export_payouts_csv', array( __CLASS__, 'handle_export_csv' ) );
 		add_action( 'admin_post_guru_mark_batch_paid', array( __CLASS__, 'handle_mark_batch_paid' ) );
+		add_action( 'admin_post_guru_admin_reply_message', array( __CLASS__, 'handle_admin_reply_message' ) );
 	}
 
 	/**
@@ -34,7 +35,7 @@ class Guru_Engine_Admin {
 	public static function register_listing_meta_box() {
 		add_meta_box(
 			'guru_engine_listing_offers',
-			__( 'Guru Engine — Offers, Voucher Pool & Merchant PIN', 'thecaribbean-addon' ),
+			__( 'Guru Engine — Keys, Pool & Redemption PIN', 'thecaribbean-addon' ),
 			array( __CLASS__, 'render_listing_meta_box' ),
 			'job_listing',
 			'normal',
@@ -43,7 +44,7 @@ class Guru_Engine_Admin {
 	}
 
 	/**
-	 * Renders listing offer & PIN fields.
+	 * Renders simplified Keys management & Redemption PIN fields.
 	 *
 	 * @param WP_Post $post Current post.
 	 */
@@ -51,56 +52,177 @@ class Guru_Engine_Admin {
 		wp_nonce_field( 'guru_save_listing_meta', 'guru_listing_meta_nonce' );
 
 		$has_pin      = ! empty( get_post_meta( $post->ID, '_guru_merchant_pin', true ) );
-		$annual_fee   = get_post_meta( $post->ID, '_guru_annual_fee_usd', true );
+		$annual_fee   = (float) get_post_meta( $post->ID, '_guru_annual_fee_usd', true );
+		$alloc_pct    = get_post_meta( $post->ID, '_guru_keys_allocation_pct', true );
+		$alloc_pct    = ( '' !== $alloc_pct && is_numeric( $alloc_pct ) ) ? (float) $alloc_pct : 20.0;
 		$pool_total   = (float) get_post_meta( $post->ID, '_guru_voucher_pool_total', true );
+		if ( $pool_total <= 0 && $annual_fee > 0 ) {
+			$pool_total = round( $annual_fee * ( $alloc_pct / 100 ), 2 );
+		}
 		$pool_remain  = get_post_meta( $post->ID, '_guru_voucher_pool_remaining', true );
-		$unit_value   = get_post_meta( $post->ID, '_guru_voucher_unit_value', true );
+		$pool_rem_num = ( '' !== $pool_remain && is_numeric( $pool_remain ) ) ? (float) $pool_remain : $pool_total;
+		$redeemed_val = max( 0.0, round( $pool_total - $pool_rem_num, 2 ) );
 		$min_spend    = get_post_meta( $post->ID, '_guru_voucher_min_spend', true );
 		$partner_text = get_post_meta( $post->ID, '_guru_partner_privilege_text', true );
+
+		$keys_tiers = get_post_meta( $post->ID, '_guru_keys_tiers', true );
+		if ( ! is_array( $keys_tiers ) || empty( $keys_tiers ) ) {
+			$legacy_unit = (float) get_post_meta( $post->ID, '_guru_voucher_unit_value', true );
+			$keys_tiers  = $legacy_unit > 0
+				? array( array( 'value_usd' => $legacy_unit, 'qty' => $pool_total > 0 ? max( 1, (int) floor( $pool_total / $legacy_unit ) ) : 1 ) )
+				: array( array( 'value_usd' => '', 'qty' => '' ) );
+		}
 		?>
 		<style>
-			.guru-mb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 12px; }
+			#guru_engine_listing_offers,
+			#poststuff #guru_engine_listing_offers.postbox {
+				width: 100%;
+				max-width: 100%;
+				box-sizing: border-box;
+			}
+			.guru-mb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
 			.guru-mb-field label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 4px; color: #1d2327; }
 			.guru-mb-field input { width: 100%; box-sizing: border-box; }
 			.guru-mb-badge { font-size: 11px; font-weight: 600; margin-left: 4px; }
+			.guru-keys-summary { display: flex; flex-wrap: wrap; gap: 16px; background: #f6f7f7; border: 1px solid #dcdcde; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
+			.guru-keys-summary strong { color: #13266E; }
+			.guru-keys-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+			.guru-keys-table th, .guru-keys-table td { padding: 8px; border: 1px solid #dcdcde; text-align: left; }
+			.guru-keys-table th { background: #f6f7f7; font-size: 12px; }
+			.guru-keys-over { color: #b32d2e; font-weight: 600; margin: 6px 0; display: none; }
 		</style>
 		<div class="guru-mb-grid">
 			<div class="guru-mb-field">
 				<label for="guru_merchant_pin">
-					Merchant PIN (4-digit)
+					Redemption PIN (4-digit)
 					<?php echo $has_pin ? '<span class="guru-mb-badge" style="color:#0a7d32;">(Set)</span>' : '<span class="guru-mb-badge" style="color:#b32d2e;">(Not set)</span>'; ?>
 				</label>
 				<input type="password" id="guru_merchant_pin" name="guru_merchant_pin" value="" maxlength="4" pattern="\d{4}" autocomplete="new-password" placeholder="<?php echo $has_pin ? '•••• (keep)' : 'e.g. 4921'; ?>" />
 			</div>
 			<div class="guru-mb-field">
-				<label for="guru_annual_fee_usd">Annual Fee (USD)</label>
-				<input type="number" step="0.01" min="0" id="guru_annual_fee_usd" name="guru_annual_fee_usd" value="<?php echo esc_attr( $annual_fee ); ?>" placeholder="1800" />
+				<label for="guru_annual_fee_usd">Annual Listing Fee (USD)</label>
+				<input type="number" step="0.01" min="0" id="guru_annual_fee_usd" name="guru_annual_fee_usd" value="<?php echo esc_attr( $annual_fee ?: '' ); ?>" placeholder="1800" />
 			</div>
 			<div class="guru-mb-field">
-				<label for="guru_voucher_unit_value">Voucher Value (USD)</label>
-				<input type="number" step="0.01" min="0" id="guru_voucher_unit_value" name="guru_voucher_unit_value" value="<?php echo esc_attr( $unit_value ); ?>" placeholder="30" />
+				<label for="guru_keys_allocation_pct">Keys Allocation (%)</label>
+				<input type="number" step="0.1" min="0" max="100" id="guru_keys_allocation_pct" name="guru_keys_allocation_pct" value="<?php echo esc_attr( $alloc_pct ); ?>" placeholder="20" />
 			</div>
 			<div class="guru-mb-field">
-				<label for="guru_voucher_min_spend">Min Spend (USD)</label>
-				<input type="number" step="0.01" min="0" id="guru_voucher_min_spend" name="guru_voucher_min_spend" value="<?php echo esc_attr( $min_spend ); ?>" placeholder="100" />
-			</div>
-			<div class="guru-mb-field">
-				<label for="guru_voucher_pool_remaining">
-					Pool Remaining (USD)
-					<span class="guru-mb-badge" style="color:#646970;">(20% = $<?php echo esc_html( number_format( $pool_total, 2 ) ); ?>)</span>
-				</label>
-				<input type="number" step="0.01" min="0" id="guru_voucher_pool_remaining" name="guru_voucher_pool_remaining" value="<?php echo esc_attr( $pool_remain ); ?>" placeholder="Auto from 20% fee" />
+				<label for="guru_voucher_min_spend">Min Spend (USD, optional)</label>
+				<input type="number" step="0.01" min="0" id="guru_voucher_min_spend" name="guru_voucher_min_spend" value="<?php echo esc_attr( $min_spend ); ?>" placeholder="0" />
 			</div>
 		</div>
-		<div class="guru-mb-field">
-			<label for="guru_partner_privilege_text">Partner Privilege (Layer 2 &mdash; Evergreen Perk)</label>
-			<input type="text" id="guru_partner_privilege_text" name="guru_partner_privilege_text" value="<?php echo esc_attr( $partner_text ); ?>" placeholder="e.g. 10% off total bill &amp; complimentary welcome cocktail" />
+
+		<div class="guru-keys-summary">
+			<div>Keys Pool: <strong id="guru-sum-pool">US$<?php echo esc_html( number_format( $pool_total, 2 ) ); ?></strong></div>
+			<div>Total Allocated: <strong id="guru-sum-alloc">US$0.00</strong> (<span id="guru-sum-qty">0</span> Keys)</div>
+			<div>Unallocated Pool: <strong id="guru-sum-unalloc">US$0.00</strong></div>
+			<div>Redeemed Value: <strong>US$<?php echo esc_html( number_format( $redeemed_val, 2 ) ); ?></strong></div>
+			<div>Pool Remaining: <strong>US$<?php echo esc_html( number_format( $pool_rem_num, 2 ) ); ?></strong></div>
 		</div>
+
+		<p id="guru-keys-over-alert" class="guru-keys-over">Total allocated Keys value exceeds the Keys Pool. Reduce Key values or quantities before saving.</p>
+
+		<table class="guru-keys-table" id="guru-keys-table">
+			<thead>
+				<tr>
+					<th>Key Value (USD)</th>
+					<th>Quantity</th>
+					<th>Total Allocation (USD)</th>
+					<th style="width:90px;">Action</th>
+				</tr>
+			</thead>
+			<tbody id="guru-keys-tbody">
+				<?php foreach ( $keys_tiers as $tier ) : ?>
+					<tr class="guru-key-row">
+						<td><input type="number" step="0.01" min="0" name="guru_key_value[]" class="guru-key-val" value="<?php echo esc_attr( $tier['value_usd'] ); ?>" placeholder="e.g. 50" /></td>
+						<td><input type="number" step="1" min="0" name="guru_key_qty[]" class="guru-key-qty" value="<?php echo esc_attr( $tier['qty'] ); ?>" placeholder="e.g. 3" /></td>
+						<td class="guru-key-subtotal">US$0.00</td>
+						<td><button type="button" class="button guru-remove-key-row">Remove</button></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p><button type="button" class="button" id="guru-add-key-row">+ Add Key</button></p>
+
+		<div class="guru-mb-field" style="margin-top:12px;">
+			<label for="guru_partner_privilege_text">Partner Privilege (Curated Member Experience)</label>
+			<input type="text" id="guru_partner_privilege_text" name="guru_partner_privilege_text" value="<?php echo esc_attr( $partner_text ); ?>" placeholder="e.g. Complimentary welcome cocktail &amp; priority seating" />
+		</div>
+
+		<script>
+		(function() {
+			var feeInput = document.getElementById('guru_annual_fee_usd');
+			var pctInput = document.getElementById('guru_keys_allocation_pct');
+			var tbody = document.getElementById('guru-keys-tbody');
+			var addBtn = document.getElementById('guru-add-key-row');
+			var overAlert = document.getElementById('guru-keys-over-alert');
+			var publishBtn = document.getElementById('publish');
+
+			function recalc() {
+				var fee = parseFloat(feeInput.value) || 0;
+				var pct = parseFloat(pctInput.value) || 0;
+				var pool = Math.round(fee * (pct / 100) * 100) / 100;
+				var totalAlloc = 0;
+				var totalQty = 0;
+
+				tbody.querySelectorAll('.guru-key-row').forEach(function(row) {
+					var val = parseFloat(row.querySelector('.guru-key-val').value) || 0;
+					var qty = parseInt(row.querySelector('.guru-key-qty').value, 10) || 0;
+					var sub = Math.round(val * qty * 100) / 100;
+					totalAlloc += sub;
+					totalQty += qty;
+					row.querySelector('.guru-key-subtotal').textContent = 'US$' + sub.toFixed(2);
+				});
+
+				var unalloc = Math.round((pool - totalAlloc) * 100) / 100;
+				document.getElementById('guru-sum-pool').textContent = 'US$' + pool.toFixed(2);
+				document.getElementById('guru-sum-alloc').textContent = 'US$' + totalAlloc.toFixed(2);
+				document.getElementById('guru-sum-qty').textContent = String(totalQty);
+				document.getElementById('guru-sum-unalloc').textContent = 'US$' + unalloc.toFixed(2);
+
+				var isOver = totalAlloc > pool + 0.001;
+				overAlert.style.display = isOver ? 'block' : 'none';
+				if (publishBtn) { publishBtn.disabled = isOver; }
+			}
+
+			if (addBtn) {
+				addBtn.addEventListener('click', function() {
+					var tr = document.createElement('tr');
+					tr.className = 'guru-key-row';
+					tr.innerHTML = '<td><input type="number" step="0.01" min="0" name="guru_key_value[]" class="guru-key-val" placeholder="e.g. 30" /></td>' +
+						'<td><input type="number" step="1" min="0" name="guru_key_qty[]" class="guru-key-qty" placeholder="e.g. 4" /></td>' +
+						'<td class="guru-key-subtotal">US$0.00</td>' +
+						'<td><button type="button" class="button guru-remove-key-row">Remove</button></td>';
+					tbody.appendChild(tr);
+					recalc();
+				});
+			}
+
+			tbody.addEventListener('click', function(e) {
+				if (e.target && e.target.classList.contains('guru-remove-key-row')) {
+					var rows = tbody.querySelectorAll('.guru-key-row');
+					if (rows.length > 1) {
+						e.target.closest('tr').remove();
+					} else {
+						e.target.closest('tr').querySelector('.guru-key-val').value = '';
+						e.target.closest('tr').querySelector('.guru-key-qty').value = '';
+					}
+					recalc();
+				}
+			});
+
+			[feeInput, pctInput, tbody].forEach(function(el) {
+				if (el) el.addEventListener('input', recalc);
+			});
+			recalc();
+		})();
+		</script>
 		<?php
 	}
 
 	/**
-	 * Saves listing offer & PIN meta.
+	 * Saves simplified Keys management & Redemption PIN meta (blocking over-allocation).
 	 *
 	 * @param int     $post_id Post ID.
 	 * @param WP_Post $post    Post object.
@@ -123,29 +245,43 @@ class Guru_Engine_Admin {
 			}
 		}
 
-		$annual_fee = isset( $_POST['guru_annual_fee_usd'] ) ? round( (float) $_POST['guru_annual_fee_usd'], 2 ) : 0.00;
-		$pool_total = round( $annual_fee * 0.20, 2 );
+		$annual_fee = isset( $_POST['guru_annual_fee_usd'] ) ? max( 0.0, round( (float) $_POST['guru_annual_fee_usd'], 2 ) ) : 0.00;
+		$alloc_pct  = isset( $_POST['guru_keys_allocation_pct'] ) ? min( 100.0, max( 0.0, round( (float) $_POST['guru_keys_allocation_pct'], 2 ) ) ) : 20.0;
+		$pool_total = round( $annual_fee * ( $alloc_pct / 100 ), 2 );
 
 		$prev_pool_total = (float) get_post_meta( $post_id, '_guru_voucher_pool_total', true );
-		$pool_remain_in  = isset( $_POST['guru_voucher_pool_remaining'] ) && '' !== $_POST['guru_voucher_pool_remaining']
-			? round( (float) $_POST['guru_voucher_pool_remaining'], 2 )
-			: null;
-
-		if ( null === $pool_remain_in && $pool_total > 0 && $prev_pool_total <= 0 ) {
-			$pool_remain_in = $pool_total;
-		}
+		$prev_pool_rem   = get_post_meta( $post_id, '_guru_voucher_pool_remaining', true );
 
 		update_post_meta( $post_id, '_guru_annual_fee_usd', number_format( $annual_fee, 2, '.', '' ) );
+		update_post_meta( $post_id, '_guru_keys_allocation_pct', number_format( $alloc_pct, 2, '.', '' ) );
 		update_post_meta( $post_id, '_guru_voucher_pool_total', number_format( $pool_total, 2, '.', '' ) );
 
-		if ( null !== $pool_remain_in ) {
-			update_post_meta( $post_id, '_guru_voucher_pool_remaining', number_format( max( 0, $pool_remain_in ), 2, '.', '' ) );
+		if ( '' === $prev_pool_rem || ( $pool_total > 0 && $prev_pool_total <= 0 ) ) {
+			update_post_meta( $post_id, '_guru_voucher_pool_remaining', number_format( $pool_total, 2, '.', '' ) );
 		}
 
-		$unit_val  = isset( $_POST['guru_voucher_unit_value'] ) ? round( (float) $_POST['guru_voucher_unit_value'], 2 ) : 0.00;
-		$min_spend = isset( $_POST['guru_voucher_min_spend'] ) ? round( (float) $_POST['guru_voucher_min_spend'], 2 ) : 0.00;
+		$vals       = isset( $_POST['guru_key_value'] ) && is_array( $_POST['guru_key_value'] ) ? array_map( 'floatval', wp_unslash( $_POST['guru_key_value'] ) ) : array();
+		$qtys       = isset( $_POST['guru_key_qty'] ) && is_array( $_POST['guru_key_qty'] ) ? array_map( 'absint', wp_unslash( $_POST['guru_key_qty'] ) ) : array();
+		$keys_tiers = array();
+		$alloc_sum  = 0.0;
 
-		update_post_meta( $post_id, '_guru_voucher_unit_value', number_format( max( 0, $unit_val ), 2, '.', '' ) );
+		foreach ( $vals as $idx => $val ) {
+			$val = round( $val, 2 );
+			$qty = isset( $qtys[ $idx ] ) ? $qtys[ $idx ] : 0;
+			if ( $val > 0 && $qty > 0 ) {
+				$row_sum = round( $val * $qty, 2 );
+				if ( $alloc_sum + $row_sum <= $pool_total + 0.001 ) {
+					$keys_tiers[] = array( 'value_usd' => $val, 'qty' => $qty );
+					$alloc_sum   += $row_sum;
+				}
+			}
+		}
+
+		update_post_meta( $post_id, '_guru_keys_tiers', $keys_tiers );
+		$first_unit = ! empty( $keys_tiers ) ? $keys_tiers[0]['value_usd'] : 0.0;
+		update_post_meta( $post_id, '_guru_voucher_unit_value', number_format( $first_unit, 2, '.', '' ) );
+
+		$min_spend = isset( $_POST['guru_voucher_min_spend'] ) ? round( (float) $_POST['guru_voucher_min_spend'], 2 ) : 0.00;
 		update_post_meta( $post_id, '_guru_voucher_min_spend', number_format( max( 0, $min_spend ), 2, '.', '' ) );
 
 		$partner_text = isset( $_POST['guru_partner_privilege_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['guru_partner_privilege_text'] ) ) : '';
@@ -273,6 +409,33 @@ class Guru_Engine_Admin {
 			'manage_options',
 			'guru-engine-payouts',
 			array( __CLASS__, 'render_payouts_page' )
+		);
+
+		add_submenu_page(
+			'guru-engine-payouts',
+			'Seeker + Subscribers',
+			'Seeker + Subscribers',
+			'manage_options',
+			'guru-engine-subscribers',
+			array( __CLASS__, 'render_subscribers_page' )
+		);
+
+		add_submenu_page(
+			'guru-engine-payouts',
+			'Guru Partners',
+			'Guru Partners',
+			'manage_options',
+			'guru-engine-partners',
+			array( __CLASS__, 'render_partners_page' )
+		);
+
+		add_submenu_page(
+			'guru-engine-payouts',
+			'Messages',
+			'Messages',
+			'manage_options',
+			'guru-engine-messages',
+			array( __CLASS__, 'render_messages_page' )
 		);
 	}
 
@@ -506,5 +669,592 @@ class Guru_Engine_Admin {
 
 		wp_safe_redirect( add_query_arg( 'batch_paid', rawurlencode( $batch_id ), admin_url( 'admin.php?page=guru-engine-payouts' ) ) );
 		exit;
+	}
+
+	/**
+	 * Renders WP Admin > Guru Engine > Messages inbox as a 2-pane WhatsApp/Messenger-style chat UI.
+	 */
+	public static function render_messages_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$table       = $wpdb->prefix . 'mylisting_messages';
+		$table_ready = ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table );
+		$current_id  = get_current_user_id();
+		$threads     = array();
+
+		if ( $table_ready ) {
+			$all_messages = $wpdb->get_results(
+				"SELECT m.*, UNIX_TIMESTAMP(m.send_time) AS send_ts, UNIX_TIMESTAMP(NOW()) AS now_ts, s.display_name AS sender_name, r.display_name AS receiver_name, p.post_title AS listing_title
+				FROM {$table} m
+				LEFT JOIN {$wpdb->users} s ON s.ID = m.sender_id
+				LEFT JOIN {$wpdb->users} r ON r.ID = m.receiver_id
+				LEFT JOIN {$wpdb->posts} p ON p.ID = m.listing_id
+				ORDER BY m.message_id DESC
+				LIMIT 500"
+			);
+
+			foreach ( $all_messages as $msg ) {
+				$sender_id   = (int) $msg->sender_id;
+				$receiver_id = (int) $msg->receiver_id;
+				$peer_id     = ( $sender_id === $current_id ) ? $receiver_id : $sender_id;
+
+				if ( $peer_id <= 0 || $peer_id === $current_id ) {
+					continue;
+				}
+
+				if ( ! isset( $threads[ $peer_id ] ) ) {
+					$peer_name = ( $sender_id === $peer_id ) ? $msg->sender_name : $msg->receiver_name;
+					$threads[ $peer_id ] = array(
+						'peer_id'      => $peer_id,
+						'peer_name'    => $peer_name ?: '#' . $peer_id,
+						'last_message' => wp_strip_all_tags( (string) $msg->message ),
+						'last_time'    => $msg->send_time,
+						'last_ts'      => (int) $msg->send_ts,
+						'now_ts'       => (int) $msg->now_ts,
+						'listing_id'   => (int) $msg->listing_id,
+						'unread'       => 0,
+						'messages'     => array(),
+					);
+				}
+
+				if ( $receiver_id === $current_id && 0 === (int) $msg->seen ) {
+					$threads[ $peer_id ]['unread']++;
+				}
+
+				$threads[ $peer_id ]['messages'][] = $msg;
+			}
+		}
+
+		$active_peer_id = isset( $_GET['chat_user'] ) ? absint( $_GET['chat_user'] ) : 0;
+		if ( ! $active_peer_id || ! isset( $threads[ $active_peer_id ] ) ) {
+			$active_peer_id = ! empty( $threads ) ? (int) array_key_first( $threads ) : 0;
+		}
+
+		$active_thread = $active_peer_id && isset( $threads[ $active_peer_id ] ) ? $threads[ $active_peer_id ] : null;
+		$chat_messages = $active_thread ? array_reverse( $active_thread['messages'] ) : array();
+
+		if ( $table_ready && $active_peer_id > 0 && $active_thread && $active_thread['unread'] > 0 ) {
+			$wpdb->update(
+				$table,
+				array( 'seen' => 1 ),
+				array(
+					'sender_id'   => $active_peer_id,
+					'receiver_id' => $current_id,
+					'seen'        => 0,
+				),
+				array( '%d' ),
+				array( '%d', '%d', '%d' )
+			);
+			$threads[ $active_peer_id ]['unread'] = 0;
+		}
+		?>
+		<div class="wrap">
+			<h1>Guru Engine &mdash; Messages</h1>
+			<?php if ( ! empty( $_GET['replied'] ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p>Reply sent successfully.</p></div>
+			<?php endif; ?>
+
+			<?php if ( ! $table_ready ) : ?>
+				<p>Messages table is not initialized yet.</p>
+			<?php elseif ( empty( $threads ) ) : ?>
+				<p>No conversations found yet.</p>
+			<?php else : ?>
+				<style>
+					.guru-chat-wrap {
+						display: flex;
+						height: 620px;
+						max-width: 1180px;
+						margin-top: 14px;
+						background: #ffffff;
+						border: 1px solid #dcdcde;
+					}
+					.guru-chat-sidebar {
+						width: 310px;
+						border-right: 1px solid #dcdcde;
+						display: flex;
+						flex-direction: column;
+						background: #ffffff;
+					}
+					.guru-chat-sidebar-head {
+						padding: 14px 16px;
+						font-weight: 600;
+						font-size: 14px;
+						border-bottom: 1px solid #dcdcde;
+						background: #f8fafc;
+						color: #13266E;
+					}
+					.guru-chat-list {
+						flex: 1;
+						overflow-y: auto;
+					}
+					.guru-chat-item {
+						display: flex;
+						gap: 10px;
+						align-items: center;
+						padding: 12px 14px;
+						border-bottom: 1px solid #f1f5f9;
+						text-decoration: none;
+						color: #1e293b;
+					}
+					.guru-chat-item:hover {
+						background: #f8fafc;
+						color: #13266E;
+					}
+					.guru-chat-item.is-active {
+						background: #eef2ff;
+						border-left: 3px solid #13266E;
+					}
+					.guru-chat-avatar img {
+						display: block;
+						width: 38px;
+						height: 38px;
+						object-fit: cover;
+					}
+					.guru-chat-meta {
+						flex: 1;
+						min-width: 0;
+					}
+					.guru-chat-row-top {
+						display: flex;
+						justify-content: space-between;
+						align-items: center;
+						gap: 6px;
+					}
+					.guru-chat-name {
+						font-weight: 600;
+						font-size: 13px;
+						white-space: nowrap;
+						overflow: hidden;
+						text-overflow: ellipsis;
+					}
+					.guru-chat-time {
+						font-size: 11px;
+						color: #64748b;
+						white-space: nowrap;
+					}
+					.guru-chat-preview {
+						font-size: 12px;
+						color: #64748b;
+						white-space: nowrap;
+						overflow: hidden;
+						text-overflow: ellipsis;
+						margin-top: 2px;
+					}
+					.guru-chat-badge {
+						background: #13266E;
+						color: #ffffff;
+						font-size: 11px;
+						font-weight: 600;
+						padding: 1px 6px;
+					}
+					.guru-chat-main {
+						flex: 1;
+						display: flex;
+						flex-direction: column;
+						background: #ffffff;
+						min-width: 0;
+					}
+					.guru-chat-main-head {
+						display: flex;
+						align-items: center;
+						gap: 10px;
+						padding: 12px 18px;
+						border-bottom: 1px solid #dcdcde;
+						background: #f8fafc;
+					}
+					.guru-chat-main-title {
+						font-size: 15px;
+						font-weight: 600;
+						color: #0f172a;
+					}
+					.guru-chat-messages {
+						flex: 1;
+						overflow-y: auto;
+						padding: 18px;
+						background: #f8fafc;
+						display: flex;
+						flex-direction: column;
+						gap: 10px;
+					}
+					.guru-bubble-row {
+						display: flex;
+						flex-direction: column;
+						max-width: 72%;
+					}
+					.guru-bubble-row.is-me {
+						align-self: flex-end;
+						align-items: flex-end;
+					}
+					.guru-bubble-row.is-them {
+						align-self: flex-start;
+						align-items: flex-start;
+					}
+					.guru-bubble {
+						padding: 10px 14px;
+						font-size: 13px;
+						line-height: 1.45;
+						word-break: break-word;
+					}
+					.guru-bubble-row.is-me .guru-bubble {
+						background: #13266E;
+						color: #ffffff;
+					}
+					.guru-bubble-row.is-them .guru-bubble {
+						background: #ffffff;
+						color: #0f172a;
+						border: 1px solid #e2e8f0;
+					}
+					.guru-bubble-meta {
+						font-size: 11px;
+						color: #64748b;
+						margin-top: 3px;
+					}
+					.guru-chat-composer {
+						display: flex;
+						gap: 10px;
+						padding: 12px 16px;
+						border-top: 1px solid #dcdcde;
+						background: #ffffff;
+					}
+					.guru-chat-composer input[type="text"] {
+						flex: 1;
+						height: 38px;
+						padding: 0 12px;
+						border: 1px solid #cbd5e1;
+						border-radius: 0;
+					}
+					.guru-chat-composer .button-primary {
+						background: #13266E;
+						border-color: #13266E;
+						border-radius: 0;
+						height: 38px;
+						padding: 0 20px;
+					}
+				</style>
+
+				<div class="guru-chat-wrap">
+					<div class="guru-chat-sidebar">
+						<div class="guru-chat-sidebar-head">
+							Conversations (<?php echo count( $threads ); ?>)
+						</div>
+						<div class="guru-chat-list">
+							<?php foreach ( $threads as $peer_id => $thread ) : ?>
+								<?php
+								$url       = admin_url( 'admin.php?page=guru-engine-messages&chat_user=' . (int) $peer_id );
+								$is_active = ( (int) $peer_id === (int) $active_peer_id );
+								$diff      = max( 0, (int) $thread['now_ts'] - (int) $thread['last_ts'] );
+								$rel_time  = ( $diff < 60 ) ? 'Just now' : human_time_diff( (int) $thread['last_ts'], (int) $thread['now_ts'] ) . ' ago';
+								?>
+								<a href="<?php echo esc_url( $url ); ?>" class="guru-chat-item <?php echo $is_active ? 'is-active' : ''; ?>">
+									<div class="guru-chat-avatar"><?php echo get_avatar( $peer_id, 38 ); ?></div>
+									<div class="guru-chat-meta">
+										<div class="guru-chat-row-top">
+											<span class="guru-chat-name"><?php echo esc_html( $thread['peer_name'] ); ?></span>
+											<span class="guru-chat-time" title="<?php echo esc_attr( $thread['last_time'] ); ?>"><?php echo esc_html( $rel_time ); ?></span>
+										</div>
+										<div class="guru-chat-row-top">
+											<span class="guru-chat-preview"><?php echo esc_html( $thread['last_message'] ); ?></span>
+											<?php if ( $thread['unread'] > 0 ) : ?>
+												<span class="guru-chat-badge"><?php echo (int) $thread['unread']; ?></span>
+											<?php endif; ?>
+										</div>
+									</div>
+								</a>
+							<?php endforeach; ?>
+						</div>
+					</div>
+
+					<div class="guru-chat-main">
+						<?php if ( $active_thread ) : ?>
+							<div class="guru-chat-main-head">
+								<div class="guru-chat-avatar"><?php echo get_avatar( $active_thread['peer_id'], 36 ); ?></div>
+								<div>
+									<div class="guru-chat-main-title"><?php echo esc_html( $active_thread['peer_name'] ); ?></div>
+								</div>
+							</div>
+
+							<div class="guru-chat-messages" id="guru-chat-scroll">
+								<?php foreach ( $chat_messages as $msg ) : ?>
+									<?php
+									$is_me    = ( (int) $msg->sender_id === $current_id );
+									$msg_diff = max( 0, (int) $msg->now_ts - (int) $msg->send_ts );
+									$msg_time = ( $msg_diff < 60 ) ? 'Just now' : human_time_diff( (int) $msg->send_ts, (int) $msg->now_ts ) . ' ago';
+									?>
+									<div class="guru-bubble-row <?php echo $is_me ? 'is-me' : 'is-them'; ?>">
+										<div class="guru-bubble">
+											<?php echo nl2br( esc_html( wp_strip_all_tags( (string) $msg->message ) ) ); ?>
+										</div>
+										<div class="guru-bubble-meta" title="<?php echo esc_attr( $msg->send_time ); ?>">
+											<?php
+											echo esc_html( $msg_time );
+											if ( ! empty( $msg->listing_id ) ) {
+												echo ' &middot; ' . esc_html( $msg->listing_title ?: '#' . $msg->listing_id );
+											}
+											?>
+										</div>
+									</div>
+								<?php endforeach; ?>
+							</div>
+
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="guru-chat-composer">
+								<input type="hidden" name="action" value="guru_admin_reply_message" />
+								<input type="hidden" name="receiver_id" value="<?php echo (int) $active_thread['peer_id']; ?>" />
+								<input type="hidden" name="listing_id" value="<?php echo (int) $active_thread['listing_id']; ?>" />
+								<?php wp_nonce_field( 'guru_admin_reply_message' ); ?>
+								<input type="text" name="reply_text" required placeholder="Type a message..." autocomplete="off" />
+								<button type="submit" class="button button-primary">Send</button>
+							</form>
+							<script>
+								(function() {
+									var box = document.getElementById('guru-chat-scroll');
+									if (box) { box.scrollTop = box.scrollHeight; }
+								})();
+							</script>
+						<?php else : ?>
+							<div style="padding:24px; color:#64748b;">Select a conversation on the left to view messages.</div>
+						<?php endif; ?>
+					</div>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Handles admin reply submission into wp_mylisting_messages.
+	 */
+	public static function handle_admin_reply_message() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		check_admin_referer( 'guru_admin_reply_message' );
+
+		$receiver_id = isset( $_POST['receiver_id'] ) ? absint( $_POST['receiver_id'] ) : 0;
+		$listing_id  = isset( $_POST['listing_id'] ) ? absint( $_POST['listing_id'] ) : 0;
+		$reply_text  = isset( $_POST['reply_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reply_text'] ) ) : '';
+		$sender      = wp_get_current_user();
+		$receiver    = get_userdata( $receiver_id );
+
+		if ( $receiver && '' !== trim( $reply_text ) ) {
+			global $wpdb;
+			$table = $wpdb->prefix . 'mylisting_messages';
+			$wpdb->insert(
+				$table,
+				array(
+					'sender_id'              => (int) $sender->ID,
+					'sender_data'            => wp_json_encode( array( 'name' => $sender->display_name ) ),
+					'sender_delete_status'   => 0,
+					'receiver_id'            => (int) $receiver->ID,
+					'receiver_data'          => wp_json_encode( array( 'name' => $receiver->display_name ) ),
+					'receiver_delete_status' => 0,
+					'listing_id'             => $listing_id,
+					'seen'                   => 0,
+					'message'                => $reply_text,
+				),
+				array( '%d', '%s', '%d', '%d', '%s', '%d', '%d', '%d', '%s' )
+			);
+		}
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'chat_user' => $receiver_id,
+					'replied'   => '1',
+				),
+				admin_url( 'admin.php?page=guru-engine-messages' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Note 6.6: Central searchable administration view of Seeker + subscribers.
+	 */
+	public static function render_subscribers_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		$users  = get_users(
+			array(
+				'number'     => 200,
+				'search'     => $search ? '*' . $search . '*' : '',
+				'meta_query' => array(
+					'relation' => 'OR',
+					array(
+						'key'     => '_guru_explorer_status',
+						'compare' => 'EXISTS',
+					),
+					array(
+						'key'     => '_guru_card_code',
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+
+		$seeker_plus_users = get_users(
+			array(
+				'role'   => 'seeker_plus',
+				'search' => $search ? '*' . $search . '*' : '',
+				'number' => 200,
+			)
+		);
+
+		$by_id = array();
+		foreach ( array_merge( $users, $seeker_plus_users ) as $u ) {
+			$by_id[ $u->ID ] = $u;
+		}
+		?>
+		<div class="wrap">
+			<h1>Seeker + Subscribers</h1>
+			<form method="get" style="margin: 12px 0; display:flex; gap:8px;">
+				<input type="hidden" name="page" value="guru-engine-subscribers" />
+				<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="Search by name, email or username..." class="regular-text" />
+				<button type="submit" class="button">Search</button>
+			</form>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<th>Display Name</th>
+						<th>Full Name</th>
+						<th>WordPress Account</th>
+						<th>Status</th>
+						<th>Card Number</th>
+						<th>QR Code</th>
+						<th>Activation / Expiry</th>
+						<th>Guru Points</th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $by_id ) ) : ?>
+						<tr><td colspan="8">No Seeker + subscribers found.</td></tr>
+					<?php else : ?>
+						<?php foreach ( $by_id as $u ) : ?>
+							<?php
+							$first      = trim( (string) get_user_meta( $u->ID, 'first_name', true ) );
+							$last       = trim( (string) get_user_meta( $u->ID, 'last_name', true ) );
+							$full_name  = trim( $first . ' ' . $last ) ?: '—';
+							$status     = get_user_meta( $u->ID, '_guru_explorer_status', true ) ?: ( in_array( 'seeker_plus', (array) $u->roles, true ) ? 'active' : 'free' );
+							$card_code  = (string) get_user_meta( $u->ID, '_guru_card_code', true );
+							$activated  = (string) get_user_meta( $u->ID, '_guru_subscription_activated', true );
+							$expiry     = (string) get_user_meta( $u->ID, '_guru_subscription_expiry', true );
+							$points     = (int) get_user_meta( $u->ID, '_guru_points_balance', true );
+							$verify_url = $card_code ? home_url( '/verify/?card=' . rawurlencode( $card_code ) ) : '';
+							?>
+							<tr>
+								<td><strong><?php echo esc_html( $u->display_name ); ?></strong></td>
+								<td><?php echo esc_html( $full_name ); ?></td>
+								<td>
+									<a href="<?php echo esc_url( get_edit_user_link( $u->ID ) ); ?>"><?php echo esc_html( $u->user_login ); ?></a><br>
+									<small><?php echo esc_html( $u->user_email ); ?></small>
+								</td>
+								<td><?php echo esc_html( ucfirst( $status ) ); ?></td>
+								<td><code><?php echo esc_html( $card_code ?: '—' ); ?></code></td>
+								<td>
+									<?php if ( $verify_url ) : ?>
+										<a href="<?php echo esc_url( $verify_url ); ?>" target="_blank">Verify QR</a>
+									<?php else : ?>
+										—
+									<?php endif; ?>
+								</td>
+								<td>
+									<?php echo $activated ? esc_html( $activated ) : '—'; ?><br>
+									<small>Exp: <?php echo $expiry ? esc_html( $expiry ) : '—'; ?></small>
+								</td>
+								<td><strong><?php echo number_format( $points ); ?></strong></td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Note 6.10: Central administration view of approved Guru Partner accounts & their listings/Keys.
+	 */
+	public static function render_partners_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$partners = get_users(
+			array(
+				'role'   => 'guru_partner',
+				'number' => 200,
+			)
+		);
+		?>
+		<div class="wrap">
+			<h1>Guru Partners &amp; Listings</h1>
+			<table class="widefat striped" style="margin-top:12px;">
+				<thead>
+					<tr>
+						<th>Partner Account</th>
+						<th>Listing</th>
+						<th>Annual Fee</th>
+						<th>Keys Pool</th>
+						<th>Configured Keys</th>
+						<th>Pool Remaining</th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $partners ) ) : ?>
+						<tr><td colspan="6">No approved Guru Partner accounts found yet.</td></tr>
+					<?php else : ?>
+						<?php foreach ( $partners as $partner ) : ?>
+							<?php
+							$listings = get_posts(
+								array(
+									'post_type'      => 'job_listing',
+									'post_status'    => array( 'publish', 'pending', 'draft' ),
+									'author'         => $partner->ID,
+									'posts_per_page' => 50,
+								)
+							);
+							if ( empty( $listings ) ) :
+							?>
+								<tr>
+									<td><strong><?php echo esc_html( $partner->display_name ); ?></strong> (<?php echo esc_html( $partner->user_email ); ?>)</td>
+									<td colspan="5">No listings assigned yet.</td>
+								</tr>
+							<?php else : ?>
+								<?php foreach ( $listings as $l ) : ?>
+									<?php
+									$fee      = (float) get_post_meta( $l->ID, '_guru_annual_fee_usd', true );
+									$pool     = (float) get_post_meta( $l->ID, '_guru_voucher_pool_total', true );
+									$rem      = (float) get_post_meta( $l->ID, '_guru_voucher_pool_remaining', true );
+									$tiers    = get_post_meta( $l->ID, '_guru_keys_tiers', true );
+									$tier_str = '—';
+									if ( is_array( $tiers ) && ! empty( $tiers ) ) {
+										$parts = array();
+										foreach ( $tiers as $t ) {
+											$parts[] = 'US$' . number_format( (float) $t['value_usd'], 2 ) . ' × ' . (int) $t['qty'];
+										}
+										$tier_str = implode( ', ', $parts );
+									}
+									?>
+									<tr>
+										<td><strong><?php echo esc_html( $partner->display_name ); ?></strong></td>
+										<td><a href="<?php echo esc_url( get_edit_post_link( $l->ID ) ); ?>"><?php echo esc_html( $l->post_title ); ?></a></td>
+										<td>US$<?php echo esc_html( number_format( $fee, 2 ) ); ?></td>
+										<td>US$<?php echo esc_html( number_format( $pool, 2 ) ); ?></td>
+										<td><?php echo esc_html( $tier_str ); ?></td>
+										<td>US$<?php echo esc_html( number_format( $rem, 2 ) ); ?></td>
+									</tr>
+								<?php endforeach; ?>
+							<?php endif; ?>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
 	}
 }

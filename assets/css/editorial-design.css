@@ -1,0 +1,811 @@
+/**
+ * Luxury Editorial Design System — Header CTA, Listing Keys, Blue Card, Auth & Checkout.
+ */
+
+/* Header: Logo + Menu on the left, Account/Sign in + underlined CTA on the right */
+@media (min-width: 1201px) {
+	header.c27-main-header .header-top {
+		display: flex !important;
+		align-items: center !important;
+		justify-content: space-between !important;
+	}
+
+	header.c27-main-header .header-left {
+		display: flex !important;
+		align-items: center !important;
+		flex: 0 0 auto !important;
+	}
+
+	header.c27-main-header .header-left .quick-search-instance {
+		display: none !important;
+	}
+
+	header.c27-main-header .i-nav {
+		margin-left: 28px !important;
+		margin-right: auto !important;
+		float: none !important;
+	}
+
+	header.c27-main-header .header-right {
+		display: flex !important;
+		align-items: center !important;
+		gap: 20px;
+		margin-left: auto !important;
+		float: none !important;
+	}
+}
+
+/* Editorial underlined "REQUEST AN INVITATION TO LIST" button */
+header.c27-main-header .header-button a.buttons.button-1,
+header.c27-main-header .header-button a.buttons.button-1:hover,
+header.c27-main-header .header-button a.buttons.button-1:focus {
+	background: transparent !important;
+	background-color: transparent !important;
+	border: none !important;
+	border-radius: 0 !important;
+	padding: 4px 0 !important;
+	font-size: 11px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.1em !important;
+	text-transform: uppercase !important;
+	box-shadow: none !important;
+}
+
+header.c27-main-header .header-button a.buttons.button-1 i {
+	display: none !important;
+}
+
+body.home header.c27-main-header:not(.header-scroll) .header-button a.buttons.button-1 {
+	color: #ffffff !important;
+	border-bottom: 1px solid #ffffff !important;
+}
+
+body:not(.home) header.c27-main-header .header-button a.buttons.button-1,
+body.home header.c27-main-header.header-scroll .header-button a.buttons.button-1 {
+	color: #13266E !important;
+	border-bottom: 1px solid #13266E !important;
+}
+
+/* Header right: hide user icon, cart icon, and "or Register" text — keep only "Sign in" */
+header.c27-main-header .user-area .user-area-icon,
+header.c27-main-header .view-cart-contents,
+header.c27-main-header .user-area.signin-area > span,
+header.c27-main-header .user-area.signin-area > a[href*="?register"] {
+	display: none !important;
+}
+
+/* Editorial Listing Keys Tab (Images 1 & 2) */
+.guru-ed-wrap {
+	max-width: 980px;
+	margin: 10px auto 40px;
+	color: #0f172a;
+}
+
+.guru-ed-eyebrow {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: #475569;
+	margin-bottom: 6px;
+}
+
+.guru-ed-title {
+	font-size: 30px;
+	font-weight: 400;
+	color: #0f172a;
+	margin: 0 0 8px;
+}
+
+.guru-ed-sub {
+	font-size: 14px;
+	color: #64748b;
+	margin: 0 0 24px;
+	max-width: 620px;
+	line-height: 1.55;
+}
+
+.guru-ed-keys-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 18px;
+	margin-bottom: 24px;
+}
+
+@media (max-width: 767px) {
+	.guru-ed-keys-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+.guru-ed-key-card {
+	border: 1px solid #cbd5e1;
+	background: #ffffff;
+	padding: 20px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	min-height: 170px;
+}
+
+.guru-ed-key-card.is-depleted {
+	background: #f8fafc;
+	color: #94a3b8;
+}
+
+.guru-ed-key-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 10px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: #64748b;
+	margin-bottom: 12px;
+}
+
+.guru-ed-key-val {
+	font-size: 32px;
+	font-weight: 400;
+	color: #0f172a;
+	margin-bottom: 8px;
+}
+
+.guru-ed-key-card.is-depleted .guru-ed-key-val {
+	color: #94a3b8;
+}
+
+.guru-ed-key-desc {
+	font-size: 12px;
+	color: #64748b;
+	margin-bottom: 14px;
+}
+
+.guru-ed-key-avail {
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: #475569;
+	margin-bottom: 12px;
+}
+
+.guru-ed-btn-navy {
+	display: inline-block;
+	background: #13266E;
+	color: #ffffff !important;
+	border: 1px solid #13266E;
+	padding: 11px 18px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	text-align: center;
+	text-decoration: none !important;
+	cursor: pointer;
+	width: 100%;
+}
+
+.guru-ed-btn-muted {
+	display: inline-block;
+	background: #ffffff;
+	color: #94a3b8;
+	border: 1px solid #cbd5e1;
+	padding: 11px 18px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	text-align: center;
+	width: 100%;
+	cursor: not-allowed;
+}
+
+/* Navy CTA Banner (Image 1) */
+.guru-ed-navy-banner {
+	background: #13266E;
+	color: #ffffff;
+	padding: 32px 34px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 24px;
+	flex-wrap: wrap;
+	margin-bottom: 34px;
+}
+
+.guru-ed-navy-banner .guru-ed-eyebrow {
+	color: #bfdbfe;
+}
+
+.guru-ed-navy-banner h3 {
+	color: #ffffff;
+	font-size: 24px;
+	font-weight: 400;
+	margin: 0 0 8px;
+}
+
+.guru-ed-navy-banner p {
+	color: #dbeafe;
+	font-size: 13px;
+	margin: 0;
+	max-width: 520px;
+	line-height: 1.5;
+}
+
+.guru-ed-btn-white {
+	display: inline-block;
+	background: #ffffff;
+	color: #13266E !important;
+	padding: 12px 26px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	text-decoration: none !important;
+	border: none;
+	cursor: pointer;
+}
+
+/* Info 4-column strips (What you receive / How it works) */
+.guru-ed-4col {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 20px;
+	margin: 12px 0 30px;
+}
+
+@media (max-width: 767px) {
+	.guru-ed-4col {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
+.guru-ed-4col h5 {
+	font-size: 15px;
+	font-weight: 500;
+	margin: 0 0 6px;
+	color: #0f172a;
+}
+
+.guru-ed-4col p {
+	font-size: 12px;
+	color: #64748b;
+	margin: 0;
+	line-height: 1.5;
+}
+
+/* Active member status bar (Image 2) */
+.guru-ed-status-bar {
+	border: 1px solid #cbd5e1;
+	padding: 12px 16px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 24px;
+	background: #ffffff;
+}
+
+.guru-ed-badge-navy {
+	background: #13266E;
+	color: #ffffff;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	padding: 5px 10px;
+}
+
+.guru-ed-link-underlined {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: #13266E !important;
+	text-decoration: none !important;
+	border-bottom: 1px solid #13266E;
+	padding-bottom: 2px;
+}
+
+/* Blue Card 2-column dashboard layout (Image 5) */
+.guru-ed-bluecard-layout {
+	display: grid;
+	grid-template-columns: 1.25fr 1fr;
+	gap: 32px;
+	align-items: start;
+	margin-bottom: 32px;
+}
+
+@media (max-width: 767px) {
+	.guru-ed-bluecard-layout {
+		grid-template-columns: 1fr;
+	}
+}
+
+.guru-ed-wallet-row {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.guru-ed-wallet-btn {
+	background: #ffffff;
+	border: 1px solid #94a3b8;
+	color: #0f172a;
+	padding: 10px 8px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	text-align: center;
+	cursor: pointer;
+}
+
+.guru-ed-wallet-btn.is-disabled {
+	color: #94a3b8;
+	border-color: #cbd5e1;
+	cursor: default;
+}
+
+/* Membership tier selector on Sign in / Register (Image 4) */
+.guru-tier-picker {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	margin-bottom: 18px;
+}
+
+.guru-tier-option {
+	border: 1px solid #cbd5e1;
+	padding: 14px;
+	cursor: pointer;
+	background: #ffffff;
+	display: block;
+}
+
+.guru-tier-option.is-selected {
+	border: 2px solid #13266E;
+}
+
+.guru-tier-option input[type="radio"] {
+	display: none;
+}
+
+.guru-tier-option strong {
+	display: block;
+	font-size: 16px;
+	color: #0f172a;
+	margin-bottom: 4px;
+}
+
+.guru-tier-option span {
+	display: block;
+	font-size: 12px;
+	color: #64748b;
+	margin-bottom: 8px;
+}
+
+.guru-tier-option em {
+	font-style: normal;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	color: #13266E;
+	text-transform: uppercase;
+}
+
+/* Editorial Sign in / Register form styling */
+.sign-in-wrapper .login-container,
+.sign-in-wrapper .login-content,
+.sign-in-wrapper .sign-in-box {
+	background: #ffffff !important;
+	box-shadow: none !important;
+	border: none !important;
+	width: 100% !important;
+	max-width: 740px !important;
+	margin-left: auto !important;
+	margin-right: auto !important;
+}
+
+.sign-in-wrapper .sign-in-box button[type="submit"] i,
+.mylisting-register .woocommerce-privacy-policy-text {
+	display: none !important;
+}
+
+.sign-in-wrapper .sign-in-box {
+	margin: 16px auto !important;
+	padding: 16px 0 !important;
+}
+
+.sign-in-wrapper .sign-in-box .form-group label,
+.sign-in-wrapper .sign-in-box .md-group label {
+	font-size: 10px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.14em !important;
+	text-transform: uppercase !important;
+	color: #64748b !important;
+}
+
+.sign-in-wrapper .sign-in-box input[type="text"],
+.sign-in-wrapper .sign-in-box input[type="email"],
+.sign-in-wrapper .sign-in-box input[type="password"] {
+	border: none !important;
+	border-bottom: 1px solid #475569 !important;
+	background: transparent !important;
+	padding: 10px 0 !important;
+	border-radius: 0 !important;
+	box-shadow: none !important;
+}
+
+.sign-in-wrapper .sign-in-box button[type="submit"],
+.sign-in-wrapper .sign-in-box input[type="submit"],
+.sign-in-wrapper .sign-in-box .buttons.button-2 {
+	width: 100% !important;
+	background: #13266E !important;
+	color: #ffffff !important;
+	border-radius: 0 !important;
+	font-size: 11px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.14em !important;
+	text-transform: uppercase !important;
+	padding: 14px 20px !important;
+}
+
+/* Hide MyListing extra Choose Role, Profile Picture & Social/URL fields on Register */
+.mylisting-register .choose-role-text,
+.mylisting-register .role-tabs,
+.mylisting-register .picture-field,
+.mylisting-register .fields-wrapper:has(.picture-field),
+.mylisting-register .social-networks-repeater,
+.mylisting-register .fields-wrapper:has(.social-networks-repeater),
+.mylisting-register .form-group:has(.social-networks-repeater),
+.mylisting-register .form-group:has(input[name="url"]),
+.mylisting-register .secondary-role-fields {
+	display: none !important;
+}
+
+/* Place First Name & Last Name side-by-side in 1 line, Email & Password each on 1 full line */
+.mylisting-register .primary-role-fields {
+	display: flex !important;
+	flex-wrap: wrap !important;
+	gap: 0 20px !important;
+}
+
+.mylisting-register .primary-role-fields > .fields-wrapper {
+	width: 100% !important;
+}
+
+.mylisting-register .primary-role-fields > .fields-wrapper:has(input[name="first_name"]),
+.mylisting-register .primary-role-fields > .fields-wrapper:has(input[name="last_name"]) {
+	width: calc(50% - 10px) !important;
+}
+
+/* Editorial Join Seeker+ Checkout Page */
+body.guru-seeker-plus-checkout #c27-site-wrapper .woocommerce {
+	max-width: 1020px !important;
+	width: 100% !important;
+	margin: 24px auto 60px !important;
+	padding: 0 20px !important;
+}
+
+body.guru-seeker-plus-checkout #c27-site-wrapper .woocommerce .container,
+body.guru-seeker-plus-checkout #c27-site-wrapper .woocommerce .row,
+body.guru-seeker-plus-checkout #c27-site-wrapper .woocommerce .col-md-10,
+body.guru-seeker-plus-checkout #c27-site-wrapper .woocommerce .col-md-offset-1 {
+	width: 100% !important;
+	max-width: 100% !important;
+	margin-left: 0 !important;
+	margin-right: 0 !important;
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+	float: none !important;
+}
+
+body.guru-seeker-plus-checkout .c27-form-coupon-wrapper {
+	display: none !important;
+}
+
+body.guru-seeker-plus-checkout #c27-site-wrapper .woocommerce form.woocommerce-checkout {
+	display: grid !important;
+	grid-template-columns: 1.3fr 1fr !important;
+	gap: 0 44px !important;
+	align-items: start !important;
+	width: 100% !important;
+	margin: 0 !important;
+	padding: 0 !important;
+}
+
+body.guru-seeker-plus-checkout .guru-ed-checkout-head {
+	grid-column: 1 !important;
+	grid-row: 1 !important;
+	margin: 0 0 18px 0 !important;
+	padding: 0 !important;
+	width: 100% !important;
+}
+
+body.guru-seeker-plus-checkout .ts-billing-details.element,
+body.guru-seeker-plus-checkout form.woocommerce-checkout #customer_details,
+body.guru-seeker-plus-checkout form.woocommerce-checkout #customer_details.col2-set,
+body.guru-seeker-plus-checkout form.woocommerce-checkout #customer_details .col-1,
+body.guru-seeker-plus-checkout form.woocommerce-checkout #customer_details .woocommerce-billing-fields {
+	display: block !important;
+	width: 100% !important;
+	max-width: 100% !important;
+	min-width: 100% !important;
+	flex: none !important;
+	float: none !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	box-shadow: none !important;
+	background: transparent !important;
+	border: none !important;
+}
+
+body.guru-seeker-plus-checkout .ts-billing-details.element {
+	grid-column: 1 !important;
+	grid-row: 2 !important;
+}
+
+body.guru-seeker-plus-checkout form.woocommerce-checkout #customer_details .col-2 {
+	display: none !important;
+}
+
+body.guru-seeker-plus-checkout form.woocommerce-checkout #customer_details {
+	grid-column: 1 !important;
+	grid-row: 2 !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper {
+	display: flex !important;
+	flex-wrap: wrap !important;
+	gap: 0 20px !important;
+	width: 100% !important;
+	max-width: 100% !important;
+	padding: 0 !important;
+	margin: 0 !important;
+	box-shadow: none !important;
+	background: transparent !important;
+	border: none !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper .form-row {
+	width: 100% !important;
+	float: none !important;
+	margin: 0 0 16px 0 !important;
+	padding: 0 !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper .form-row-first,
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper .form-row-last {
+	width: calc(50% - 10px) !important;
+}
+
+body.guru-seeker-plus-checkout #payment .form-row.place-row {
+	padding: 0 !important;
+	margin: 14px 0 0 0 !important;
+}
+
+body.guru-seeker-plus-checkout #order_review {
+	display: contents !important;
+}
+
+body.guru-seeker-plus-checkout .guru-checkout-navy-card {
+	grid-column: 2;
+	grid-row: 1 / span 3;
+	position: sticky;
+	top: 100px;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-account-fields,
+body.guru-seeker-plus-checkout .woocommerce-privacy-policy-text,
+body.guru-seeker-plus-checkout .woocommerce-terms-and-conditions-wrapper {
+	display: none !important;
+}
+
+body.guru-seeker-plus-checkout #payment {
+	grid-column: 1;
+	grid-row: 3;
+}
+
+@media (max-width: 767px) {
+	body.guru-seeker-plus-checkout form.woocommerce-checkout {
+		grid-template-columns: 1fr;
+	}
+	body.guru-seeker-plus-checkout #customer_details,
+	body.guru-seeker-plus-checkout .guru-checkout-navy-card,
+	body.guru-seeker-plus-checkout #payment {
+		grid-column: 1;
+		grid-row: auto;
+	}
+}
+
+body.guru-seeker-plus-checkout .col2-set,
+body.guru-seeker-plus-checkout .col2-set .col-1,
+body.guru-seeker-plus-checkout .col2-set .col-2 {
+	width: 100% !important;
+	float: none !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields > h3,
+body.guru-seeker-plus-checkout .woocommerce-additional-fields,
+body.guru-seeker-plus-checkout #order_review_heading,
+body.guru-seeker-plus-checkout .woocommerce-checkout-review-order-table,
+body.guru-seeker-plus-checkout .woocommerce-form-coupon-toggle {
+	display: none !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper label {
+	font-size: 10px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.14em !important;
+	text-transform: uppercase !important;
+	color: #64748b !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper input,
+body.guru-seeker-plus-checkout .select2-selection--single {
+	border: none !important;
+	border-bottom: 1px solid #475569 !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	padding: 8px 0 !important;
+	width: 100% !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper .select2-container {
+	width: 100% !important;
+	border: none !important;
+	box-shadow: none !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper .select2-container .select2-selection--single {
+	border: none !important;
+	border-bottom: 1px solid #475569 !important;
+}
+
+body.guru-seeker-plus-checkout .woocommerce-billing-fields__field-wrapper .woocommerce-input-wrapper {
+	border: none !important;
+}
+
+/* My Account top navigation bar — editorial uppercase tracked links, no icons */
+.mld-menu,
+.woocommerce-MyAccount-navigation {
+	border-bottom: 1px solid #e2e8f0 !important;
+	background: #ffffff !important;
+}
+
+.mld-menu ul,
+.woocommerce-MyAccount-navigation ul {
+	display: flex !important;
+	justify-content: center !important;
+	align-items: center !important;
+	flex-wrap: wrap !important;
+	gap: 32px !important;
+	padding: 0 20px !important;
+	margin: 0 auto !important;
+	list-style: none !important;
+}
+
+.mld-menu ul li,
+.woocommerce-MyAccount-navigation ul li {
+	width: auto !important;
+	min-width: 0 !important;
+	flex: 0 0 auto !important;
+	margin: 0 !important;
+	border: none !important;
+}
+
+.mld-menu ul li:before,
+.mld-menu ul li:after,
+.mld-menu ul li a:before,
+.mld-menu ul li a:after,
+.woocommerce-MyAccount-navigation ul li:before,
+.woocommerce-MyAccount-navigation ul li:after,
+.woocommerce-MyAccount-navigation ul li a:before,
+.woocommerce-MyAccount-navigation ul li a:after {
+	display: none !important;
+	content: none !important;
+}
+
+.mld-menu ul li a,
+.woocommerce-MyAccount-navigation ul li a {
+	display: inline-block !important;
+	width: auto !important;
+	min-width: 0 !important;
+	padding: 16px 2px !important;
+	font-size: 11px !important;
+	font-weight: 500 !important;
+	letter-spacing: 0.14em !important;
+	text-transform: uppercase !important;
+	color: #64748b !important;
+	border: none !important;
+	border-bottom: 2px solid transparent !important;
+	background: transparent !important;
+	text-decoration: none !important;
+}
+
+.mld-menu ul li a i,
+.mld-menu ul li a svg,
+.woocommerce-MyAccount-navigation ul li a i,
+.woocommerce-MyAccount-navigation ul li a svg {
+	display: none !important;
+}
+
+.mld-menu ul li.is-active a,
+.mld-menu ul li.active a,
+.mld-menu ul li a:hover,
+.woocommerce-MyAccount-navigation ul li.is-active a,
+.woocommerce-MyAccount-navigation ul li.active a,
+.woocommerce-MyAccount-navigation ul li a:hover {
+	color: #13266E !important;
+	font-weight: 600 !important;
+	border-bottom: 2px solid #13266E !important;
+}
+
+body.guru-seeker-plus-checkout #order_review {
+	width: 100% !important;
+	float: none !important;
+}
+
+body.guru-seeker-plus-checkout #payment {
+	background: #ffffff !important;
+	border: 1px solid #0f172a !important;
+	border-radius: 0 !important;
+	padding: 18px !important;
+	margin-top: 20px;
+}
+
+body.guru-seeker-plus-checkout #payment #place_order {
+	width: 100% !important;
+	background: #13266E !important;
+	color: #ffffff !important;
+	border-radius: 0 !important;
+	font-size: 11px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.14em !important;
+	text-transform: uppercase !important;
+	padding: 15px 20px !important;
+}
+
+.guru-checkout-navy-card {
+	background: #13266E;
+	color: #ffffff;
+	padding: 32px;
+}
+
+.guru-checkout-navy-card h3 {
+	color: #ffffff;
+	font-size: 28px;
+	font-weight: 400;
+	margin: 4px 0 4px;
+}
+
+.guru-chk-sub {
+	color: #bfdbfe;
+	font-size: 12px;
+	margin: 0 0 22px;
+}
+
+.guru-chk-perks {
+	list-style: none;
+	padding: 0;
+	margin: 0 0 24px;
+}
+
+.guru-chk-perks li {
+	padding: 11px 0;
+	border-top: 1px solid rgba(255, 255, 255, 0.22);
+	font-size: 13px;
+	color: #ffffff;
+}
+
+.guru-chk-total {
+	border-top: 1px solid rgba(255, 255, 255, 0.55);
+	padding-top: 16px;
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	font-size: 20px;
+	color: #ffffff;
+}

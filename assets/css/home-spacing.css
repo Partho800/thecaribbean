@@ -1,0 +1,59 @@
+/**
+ * Note 2: Homepage — Spacing & Layout
+ * 2.1 Move "The Caribbean. We Know It. Discover It." down ~8px closer to the search/menu bar beneath it.
+ * 2.2 Match the 20px reference spacing between "Places, experiences..." and its 4 blocks
+ *     across the 4 following sections, and tighten gaps between cards and the next section.
+ */
+
+@media (min-width: 768px) {
+	/* 2.1 Header Text: move entire heading block down 8px */
+	.elementor-118 .elementor-element.elementor-element-4278f85 {
+		transform: translateY(8px);
+	}
+
+	/* 2.2 Match 20px reference gap between heading/subheading and cards */
+	.elementor-118 .elementor-element.elementor-element-3f4c197 > .elementor-widget-container,
+	.elementor-118 .elementor-element.elementor-element-a108a48 > .elementor-widget-container,
+	.elementor-118 .elementor-element.elementor-element-b590ea9 > .elementor-widget-container,
+	.elementor-118 .elementor-element.elementor-element-9938c02 > .elementor-widget-container {
+		margin-top: 20px !important;
+	}
+
+	.elementor-118 .elementor-element.elementor-element-3f4c197 .i-section.listing-feed,
+	.elementor-118 .elementor-element.elementor-element-a108a48 .i-section.listing-feed,
+	.elementor-118 .elementor-element.elementor-element-b590ea9 .i-section.listing-feed,
+	.elementor-118 .elementor-element.elementor-element-9938c02 .i-section.listing-feed {
+		padding-top: 0 !important;
+		padding-bottom: 0 !important;
+	}
+
+	/* Tighten section top/bottom padding and divider spacing between sections */
+	.elementor-118 .elementor-element.elementor-element-1df0069,
+	.elementor-118 .elementor-element.elementor-element-900f242,
+	.elementor-118 .elementor-element.elementor-element-bff8c08,
+	.elementor-118 .elementor-element.elementor-element-0e5b208 {
+		--padding-top: 35px;
+		--padding-bottom: 35px;
+		padding-top: 35px !important;
+		padding-bottom: 35px !important;
+	}
+
+	.elementor-118 .elementor-element.elementor-element-7cb6fea,
+	.elementor-118 .elementor-element.elementor-element-67e2902,
+	.elementor-118 .elementor-element.elementor-element-dc412de,
+	.elementor-118 .elementor-element.elementor-element-f66d7aa {
+		--padding-top: 0px;
+		--padding-bottom: 0px;
+		padding-top: 0 !important;
+		padding-bottom: 0 !important;
+		min-height: 0 !important;
+	}
+
+	.elementor-118 .elementor-element.elementor-element-7cb6fea .elementor-divider,
+	.elementor-118 .elementor-element.elementor-element-67e2902 .elementor-divider,
+	.elementor-118 .elementor-element.elementor-element-dc412de .elementor-divider,
+	.elementor-118 .elementor-element.elementor-element-f66d7aa .elementor-divider {
+		padding-top: 4px !important;
+		padding-bottom: 4px !important;
+	}
+}

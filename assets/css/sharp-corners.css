@@ -1,0 +1,137 @@
+/**
+ * Note 4: General Website Design — Sharp Corners
+ * Remove rounded corners site wide using sharp 90-degree corners.
+ */
+
+/* Buttons & CTAs */
+.buttons,
+.button,
+button,
+.btn,
+input[type="submit"],
+input[type="button"],
+input[type="reset"],
+.elementor-button,
+.wp-element-button,
+.woocommerce a.button,
+.woocommerce button.button,
+.woocommerce input.button,
+.woocommerce #respond input#submit,
+.c27-main-header .header-button a.buttons,
+.header-button a.buttons,
+.center-button a,
+.lf-head-btn,
+.lf-head-btn > a,
+.quick-view-button,
+.bookmark-button,
+.direct-message-btn {
+	border-radius: 0 !important;
+}
+
+/* Listing cards, containers & category blocks */
+.lf-item-container,
+.lf-item,
+.lf-item > a,
+.lf-item-info,
+.lf-item-info-2,
+.lf-background,
+.lf-overlay,
+.lf-head,
+.listing-preview,
+.element,
+.pf-head,
+.pf-body,
+.block-type-listing,
+.c27-listing-card,
+.listing-category,
+.cat-card,
+.ac-card,
+.grid-item,
+.elementor-widget-container,
+.elementor-image-box-wrapper,
+.elementor-icon-box-wrapper,
+.elementor-widget-image img,
+.gallery-thumb,
+.c27-carousel-item,
+.owl-carousel .owl-item img {
+	border-radius: 0 !important;
+}
+
+/* Forms, inputs, search bars & Select2 */
+input:not([type="radio"]),
+textarea,
+select,
+.form-control,
+.featured-search,
+.featured-search .fs-tabs,
+.featured-search .tab-content,
+.featured-search .form-group,
+.explore-filter,
+.header-search,
+.header-search input,
+.select2-container .select2-selection--single,
+.select2-container .select2-selection--multiple,
+.select2-dropdown,
+.select2-search__field,
+.select2-results__option,
+.cts-term-hierarchy,
+.md-group input,
+.md-checkbox label:before,
+.daterangepicker,
+.daterangepicker td,
+.daterangepicker th {
+	border-radius: 0 !important;
+}
+
+/* Dropdowns, modals, alerts & tabs */
+.i-dropdown,
+.dropdown-menu,
+.sub-menu,
+.modal-content,
+.modal-dialog,
+.sign-in-box,
+.c27-modal,
+.cts-autocomplete-dropdown,
+.pac-container,
+.nav-tabs > li > a,
+.woocommerce-message,
+.woocommerce-info,
+.woocommerce-error,
+.job-manager-message,
+.job-manager-info,
+.job-manager-error {
+	border-radius: 0 !important;
+}
+
+/* Dashboards, Guru Engine cards, badges & pagination */
+.mld-menu,
+.mld-menu ul li a,
+.woocommerce-MyAccount-navigation,
+.woocommerce-MyAccount-navigation ul li a,
+.woocommerce-MyAccount-content,
+.c27-dashboard-card,
+.guru-dashboard-box,
+.guru-card,
+.guru-blue-card,
+.guru-voucher-card,
+.guru-key-card,
+.guru-badge,
+.guru-status-pill,
+.guru-table,
+.pagination li a,
+.pagination li span,
+.page-numbers,
+.tagcloud a,
+.listing-details li .term-icon,
+.cat-icon {
+	border-radius: 0 !important;
+}
+
+/* Note 5: Concierge Page — "Request an Introduction" sharp rectangular button */
+.guru-concierge-btn,
+body[class*="concierge"] .elementor-button,
+body[class*="concierge"] .wp-block-button__link,
+body[class*="concierge"] a.button,
+body[class*="concierge"] button {
+	border-radius: 0 !important;
+}
