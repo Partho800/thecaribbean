@@ -339,6 +339,7 @@ header.c27-main-header .user-area.signin-area > a[href*="?register"] {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
+	width: 100%;
 }
 
 .guru-bc-brand {
@@ -348,16 +349,19 @@ header.c27-main-header .user-area.signin-area > a[href*="?register"] {
 	color: #ffffff;
 }
 
-.guru-bc-edit-btn {
-	width: 28px;
-	height: 28px;
-	border: 1px solid rgba(255, 255, 255, 0.75);
-	border-radius: 50% !important;
+.guru-bc-logo-link {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	color: #ffffff !important;
 	text-decoration: none !important;
+}
+
+.guru-bc-header-logo {
+	width: 30px;
+	height: 30px;
+	object-fit: contain;
+	filter: brightness(0) invert(1);
+	display: block;
 }
 
 .guru-bc-bottom {
@@ -365,6 +369,11 @@ header.c27-main-header .user-area.signin-area > a[href*="?register"] {
 	justify-content: space-between;
 	align-items: flex-end;
 	gap: 16px;
+	width: 100%;
+}
+
+.guru-bc-info {
+	text-align: left;
 }
 
 .guru-bc-name {

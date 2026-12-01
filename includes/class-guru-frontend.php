@@ -504,6 +504,11 @@ class Guru_Engine_Frontend {
 		$rewards_url  = class_exists( 'Guru_Engine_Rewards' ) ? Guru_Engine_Rewards::get_portal_url() : home_url( '/rewards/' );
 		$edit_url     = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'edit-account' ) : home_url( '/my-account-2/edit-account/' );
 		$expiry_label = ! empty( $status['expiry'] ) ? gmdate( 'd M Y', strtotime( $status['expiry'] ) ) : '—';
+		$logo_id      = get_option( 'options_header_logo' );
+		$logo_url     = $logo_id ? wp_get_attachment_image_url( $logo_id, 'thumbnail' ) : '';
+		if ( ! $logo_url ) {
+			$logo_url = content_url( '/uploads/2026/11/e8eb7c66758e79.png' );
+		}
 		?>
 		<div class="guru-member-dashboard">
 			<div class="guru-ed-bluecard-layout">
@@ -516,11 +521,8 @@ class Guru_Engine_Frontend {
 						data-points="<?php echo (int) $points; ?>">
 						<div class="guru-bc-top">
 							<span class="guru-bc-brand">SEEKER+</span>
-							<a href="<?php echo esc_url( $edit_url ); ?>" class="guru-bc-edit-btn" title="Edit Card Details" aria-label="Edit Card Details">
-								<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-									<path d="M12 20h9"/>
-									<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-								</svg>
+							<a href="<?php echo esc_url( $edit_url ); ?>" class="guru-bc-logo-link" title="Edit Card Details" aria-label="Edit Card Details">
+								<img src="<?php echo esc_url( $logo_url ); ?>" alt="The Caribbean Guru" class="guru-bc-header-logo" />
 							</a>
 						</div>
 						<div class="guru-bc-bottom">
