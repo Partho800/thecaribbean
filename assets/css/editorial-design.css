@@ -307,6 +307,25 @@ header.c27-main-header .user-area.signin-area > a[href*="?register"] {
 }
 
 /* Blue Card 2-column dashboard layout (Image 5) */
+.guru-member-dashboard {
+	max-width: 960px;
+	margin: 24px auto 40px;
+}
+
+.guru-member-dashboard table.shop_table {
+	border: none !important;
+	box-shadow: none !important;
+	background: #ffffff !important;
+}
+
+.guru-member-dashboard table.shop_table th,
+.guru-member-dashboard table.shop_table td {
+	border: none !important;
+	border-bottom: 1px solid #e2e8f0 !important;
+	padding: 12px 8px !important;
+	background: transparent !important;
+}
+
 .guru-ed-bluecard-layout {
 	display: grid;
 	grid-template-columns: 1.25fr 1fr;

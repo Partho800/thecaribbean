@@ -514,7 +514,7 @@ class Guru_Engine_Frontend {
 						data-points="<?php echo (int) $points; ?>">
 						<div style="display:flex; justify-content:space-between; align-items:center;">
 							<span style="font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#dbeafe; font-weight:600;">Seeker+</span>
-							<span style="font-size:11px; letter-spacing:0.1em; color:#bfdbfe;"><?php echo $status['valid'] ? 'ACTIVE' : 'INACTIVE'; ?></span>
+							<span style="width:28px; height:28px; border:1px solid rgba(255,255,255,0.6); display:inline-flex; align-items:center; justify-content:center; font-size:13px; color:#ffffff;">&#9671;</span>
 						</div>
 						<div style="display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-top:24px;">
 							<div>
