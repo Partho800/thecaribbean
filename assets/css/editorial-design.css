@@ -306,64 +306,240 @@ header.c27-main-header .user-area.signin-area > a[href*="?register"] {
 	padding-bottom: 2px;
 }
 
-/* Blue Card 2-column dashboard layout (Image 5) */
+/* Blue Card & Points Dashboard (Exact Specification) */
 .guru-member-dashboard {
-	max-width: 960px;
-	margin: 24px auto 40px;
-}
-
-.guru-member-dashboard table.shop_table {
-	border: none !important;
-	box-shadow: none !important;
-	background: #ffffff !important;
-}
-
-.guru-member-dashboard table.shop_table th,
-.guru-member-dashboard table.shop_table td {
-	border: none !important;
-	border-bottom: 1px solid #e2e8f0 !important;
-	padding: 12px 8px !important;
-	background: transparent !important;
+	max-width: 1200px;
+	margin: 24px auto 60px;
+	padding: 0 24px;
+	background: #ffffff;
+	font-family: Inter, Helvetica, Arial, sans-serif;
 }
 
 .guru-ed-bluecard-layout {
 	display: grid;
-	grid-template-columns: 1.25fr 1fr;
-	gap: 32px;
+	grid-template-columns: 1fr 1fr;
+	gap: 60px;
 	align-items: start;
-	margin-bottom: 32px;
 }
 
-@media (max-width: 767px) {
-	.guru-ed-bluecard-layout {
-		grid-template-columns: 1fr;
-	}
+.guru-blue-card {
+	width: 100%;
+	aspect-ratio: 1.58 / 1;
+	background: #171D5C !important;
+	border-radius: 0 !important;
+	padding: 28px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	box-sizing: border-box;
+	box-shadow: none !important;
+}
+
+.guru-bc-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.guru-bc-brand {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 3px;
+	color: #ffffff;
+}
+
+.guru-bc-edit-btn {
+	width: 28px;
+	height: 28px;
+	border: 1px solid rgba(255, 255, 255, 0.75);
+	border-radius: 50% !important;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: #ffffff !important;
+	text-decoration: none !important;
+}
+
+.guru-bc-bottom {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 16px;
+}
+
+.guru-bc-name {
+	font-size: 25px;
+	font-weight: 400;
+	color: #ffffff;
+	margin-bottom: 10px;
+	line-height: 1.2;
+}
+
+.guru-bc-meta {
+	font-size: 10px;
+	letter-spacing: 2px;
+	color: #cbd5e1;
+	line-height: 1.6;
+}
+
+.guru-bc-qr {
+	background: #ffffff;
+	padding: 6px;
+	width: 100px;
+	height: 100px;
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+}
+
+.guru-bc-qr .guru-qr-box,
+.guru-bc-qr .guru-qr-box img,
+.guru-bc-qr .guru-qr-box canvas {
+	width: 88px !important;
+	height: 88px !important;
+	display: block;
 }
 
 .guru-ed-wallet-row {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 10px;
-	margin-top: 14px;
+	gap: 12px;
+	margin-top: 16px;
 }
 
 .guru-ed-wallet-btn {
 	background: #ffffff;
-	border: 1px solid #94a3b8;
-	color: #0f172a;
-	padding: 10px 8px;
-	font-size: 10px;
+	border: 1px solid #888888;
+	color: #333333;
+	font-size: 11px;
 	font-weight: 600;
-	letter-spacing: 0.1em;
-	text-transform: uppercase;
-	text-align: center;
+	letter-spacing: 1.5px;
+	height: 48px;
+	padding: 0 16px;
+	border-radius: 0 !important;
 	cursor: pointer;
+	text-align: center;
+	white-space: nowrap;
 }
 
-.guru-ed-wallet-btn.is-disabled {
-	color: #94a3b8;
-	border-color: #cbd5e1;
-	cursor: default;
+.guru-bc-pts-label {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 3px;
+	color: #555555;
+	text-transform: uppercase;
+}
+
+.guru-bc-pts-val {
+	font-size: 100px;
+	font-weight: 300;
+	line-height: 1;
+	color: #171D5C;
+	margin-top: 8px;
+}
+
+.guru-bc-pts-sub {
+	font-size: 14px;
+	color: #777777;
+	margin-top: 12px;
+}
+
+.guru-bc-browse-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: #171D5C;
+	color: #ffffff !important;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 2px;
+	height: 54px;
+	padding: 0 36px;
+	border-radius: 0 !important;
+	text-decoration: none !important;
+	margin-top: 24px;
+}
+
+.guru-bc-activity-section {
+	margin-top: 75px;
+}
+
+.guru-bc-activity-title {
+	font-size: 32px;
+	font-weight: 400;
+	color: #222222;
+	margin: 0 0 30px;
+}
+
+.guru-bc-table-wrap {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.guru-bc-activity-table {
+	width: 100%;
+	border-collapse: collapse;
+	background: #ffffff;
+}
+
+.guru-bc-activity-table thead th {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 2px;
+	color: #555555;
+	text-transform: uppercase;
+	text-align: left;
+	padding: 0 0 16px;
+	border: none !important;
+	border-bottom: 2px solid #999999 !important;
+}
+
+.guru-bc-activity-table tbody td {
+	font-size: 14px;
+	font-weight: 400;
+	color: #555555;
+	padding: 20px 0;
+	border: none !important;
+	border-bottom: 1px solid #E5E5E5 !important;
+}
+
+.guru-bc-activity-table th.is-right,
+.guru-bc-activity-table td.is-right {
+	text-align: right;
+}
+
+@media (max-width: 991px) {
+	.guru-ed-bluecard-layout {
+		gap: 32px;
+	}
+	.guru-bc-pts-val {
+		font-size: 76px;
+	}
+	.guru-ed-wallet-row {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (max-width: 767px) {
+	.guru-ed-bluecard-layout {
+		grid-template-columns: 1fr;
+		gap: 32px;
+	}
+	.guru-bc-name {
+		font-size: 20px;
+	}
+	.guru-bc-qr {
+		width: 84px;
+		height: 84px;
+	}
+	.guru-bc-qr .guru-qr-box,
+	.guru-bc-qr .guru-qr-box img,
+	.guru-bc-qr .guru-qr-box canvas {
+		width: 72px !important;
+		height: 72px !important;
+	}
 }
 
 /* Membership tier selector on Sign in / Register (Image 4) */
