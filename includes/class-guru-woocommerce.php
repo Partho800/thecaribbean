@@ -71,7 +71,7 @@ class Guru_Engine_WooCommerce {
 		$url        = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'explorer-card' ) : home_url( '/my-account-2/explorer-card/' );
 		$is_current = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'explorer-card' );
 		$cls        = 'menu-item' . ( $is_current ? ' current-menu-item' : '' );
-		$new_item   = '<li class="' . esc_attr( $cls ) . '"><a href="' . esc_url( $url ) . '"><i class="mi card_membership"></i> Explorer+ Card</a></li>';
+		$new_item   = '<li class="' . esc_attr( $cls ) . '"><a href="' . esc_url( $url ) . '"><i class="mi card_membership"></i> Blue Card</a></li>';
 
 		$updated = preg_replace(
 			'/(<li\b[^>]*>(?:(?!<\/li>).)*(?:customer-logout|Logout)<\/a><\/li>)/is',
