@@ -76,8 +76,9 @@ header.c27-main-header .user-area.signin-area > a[href*="?register"] {
 
 /* Editorial Listing Keys Tab (Images 1 & 2) */
 .guru-ed-wrap {
-	max-width: 980px;
-	margin: 10px auto 40px;
+	width: 100%;
+	max-width: 100%;
+	margin: 10px 0 40px;
 	color: #0f172a;
 }
 
