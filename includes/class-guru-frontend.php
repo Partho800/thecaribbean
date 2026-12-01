@@ -507,14 +507,17 @@ class Guru_Engine_Frontend {
 			<div class="guru-ed-bluecard-layout">
 				<div>
 					<div class="guru-digital-card guru-blue-card <?php echo $status['valid'] ? 'is-active' : 'is-inactive'; ?>"
-						style="background: #13266E; color: #ffffff; border-radius: 0; padding: 26px; min-height: 220px; display:flex; flex-direction:column; justify-content:space-between;"
+						style="background: #13266E; color: #ffffff; border-radius: 0; padding: 28px; min-height: 265px; display:flex; flex-direction:column; justify-content:space-between;"
 						data-display-name="<?php echo esc_attr( $user->display_name ); ?>"
 						data-full-name="<?php echo esc_attr( $full_name ); ?>"
 						data-card-number="<?php echo esc_attr( $card_code ?: 'Not Issued' ); ?>"
 						data-points="<?php echo (int) $points; ?>">
 						<div style="display:flex; justify-content:space-between; align-items:center;">
 							<span style="font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#dbeafe; font-weight:600;">Seeker+</span>
-							<span style="width:28px; height:28px; border:1px solid rgba(255,255,255,0.6); display:inline-flex; align-items:center; justify-content:center; font-size:13px; color:#ffffff;">&#9671;</span>
+							<svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+								<circle cx="14" cy="14" r="12.5" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.2"/>
+								<polygon points="14,6 17,14 14,22 11,14" stroke="#ffffff" stroke-width="1.2" fill="none"/>
+							</svg>
 						</div>
 						<div style="display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-top:24px;">
 							<div>
@@ -590,7 +593,7 @@ class Guru_Engine_Frontend {
 
 				<div>
 					<div class="guru-ed-eyebrow">Guru Points</div>
-					<div style="font-size:48px; font-weight:400; color:#0f172a; line-height:1.1; margin-bottom:6px;">
+					<div style="font-size:52px; font-weight:400; color:#13266E; line-height:1.1; margin-bottom:6px;">
 						<?php echo esc_html( str_pad( (string) $points, 2, '0', STR_PAD_LEFT ) ); ?>
 					</div>
 					<div style="font-size:13px; color:#64748b; margin-bottom:20px;">Your balance</div>
@@ -599,19 +602,21 @@ class Guru_Engine_Frontend {
 			</div>
 
 			<h3 style="font-size:24px; font-weight:400; margin:20px 0 12px; color:#0f172a;">Activity</h3>
-			<?php if ( empty( $logs ) ) : ?>
-				<p style="color:#64748b; font-size:13px;">No activity recorded yet.</p>
-			<?php else : ?>
-				<table class="shop_table shop_table_responsive">
-					<thead>
+			<table class="shop_table shop_table_responsive">
+				<thead>
+					<tr>
+						<th style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#64748b;">Date</th>
+						<th style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#64748b;">Venue</th>
+						<th style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#64748b;">Activity</th>
+						<th style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#64748b; text-align:right;">Points</th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $logs ) ) : ?>
 						<tr>
-							<th style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#64748b;">Date</th>
-							<th style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#64748b;">Venue</th>
-							<th style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#64748b;">Activity</th>
-							<th style="font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:#64748b; text-align:right;">Points</th>
+							<td colspan="4" style="color:#64748b; font-size:13px;">No activity recorded yet.</td>
 						</tr>
-					</thead>
-					<tbody>
+					<?php else : ?>
 						<?php foreach ( $logs as $log ) : ?>
 							<tr>
 								<td><?php echo esc_html( gmdate( 'M j, Y', strtotime( $log->created_at ) ) ); ?></td>
@@ -620,9 +625,9 @@ class Guru_Engine_Frontend {
 								<td style="text-align:right;"><?php echo (int) $log->points_awarded > 0 ? '+' . (int) $log->points_awarded : '&mdash;'; ?></td>
 							</tr>
 						<?php endforeach; ?>
-					</tbody>
-				</table>
-			<?php endif; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
 		</div>
 		<?php
 		return ob_get_clean();
