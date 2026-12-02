@@ -738,6 +738,19 @@ class Guru_Engine_Roles {
 	}
 
 	/**
+	 * Shows header cart icon only for Seeker+ members and Administrators.
+	 *
+	 * @param array $classes Body classes.
+	 * @return array
+	 */
+	public static function add_header_cart_body_class( $classes ) {
+		if ( is_user_logged_in() && ( current_user_can( 'manage_options' ) || 'seeker_plus' === self::get_user_tier() ) ) {
+			$classes[] = 'guru-show-header-cart';
+		}
+		return $classes;
+	}
+
+	/**
 	 * Redirects new registrants who chose Seeker+ directly to the US$199 checkout.
 	 *
 	 * @param string $redirect Default redirect URL.
