@@ -24,6 +24,8 @@ class Guru_Engine_Rewards {
 
 		add_action( 'admin_post_guru_redeem_reward', array( __CLASS__, 'handle_redeem_reward' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ), 25 );
+		add_action( 'admin_post_guru_save_key_card', array( __CLASS__, 'handle_admin_save_key_card' ) );
+		add_action( 'admin_post_guru_delete_key_card', array( __CLASS__, 'handle_admin_delete_key_card' ) );
 		add_action( 'admin_post_guru_save_reward_item', array( __CLASS__, 'handle_admin_save_reward' ) );
 		add_action( 'admin_post_guru_fulfill_reward', array( __CLASS__, 'handle_admin_fulfill' ) );
 	}
@@ -420,13 +422,13 @@ class Guru_Engine_Rewards {
 	}
 
 	/**
-	 * Registers WP Admin > Guru Engine > Rewards Store submenu.
+	 * Registers WP Admin > Guru Engine > Key submenu.
 	 */
 	public static function register_admin_menu() {
 		add_submenu_page(
 			'guru-engine-subscribers',
-			'Rewards Store',
-			'Rewards Store',
+			'Key',
+			'Key',
 			'manage_options',
 			'guru-engine-rewards',
 			array( __CLASS__, 'render_admin_page' )
@@ -457,8 +459,111 @@ class Guru_Engine_Rewards {
 			ORDER BY r.id DESC
 			LIMIT 100"
 		);
+		$listings = get_posts(
+			array(
+				'post_type'      => 'job_listing',
+				'post_status'    => 'publish',
+				'posts_per_page' => 200,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+		$global_keys = get_option( 'guru_global_keys_tiers', array() );
+		if ( ! is_array( $global_keys ) ) {
+			$global_keys = array();
+		}
+		$all_key_rows = array();
+		foreach ( $global_keys as $idx => $kt ) {
+			$all_key_rows[] = array(
+				'scope'       => 'global',
+				'listing_id'  => 0,
+				'venue_name'  => 'All Listings (Global)',
+				'index'       => $idx,
+				'value_usd'   => isset( $kt['value_usd'] ) ? (float) $kt['value_usd'] : 0,
+				'qty'         => isset( $kt['qty'] ) ? (int) $kt['qty'] : 0,
+				'description' => isset( $kt['description'] ) ? (string) $kt['description'] : '',
+			);
+		}
+		foreach ( $listings as $lst ) {
+			$tiers = get_post_meta( $lst->ID, '_guru_keys_tiers', true );
+			if ( is_array( $tiers ) && ! empty( $tiers ) ) {
+				foreach ( $tiers as $idx => $kt ) {
+					$all_key_rows[] = array(
+						'scope'       => 'listing',
+						'listing_id'  => (int) $lst->ID,
+						'venue_name'  => $lst->post_title,
+						'index'       => $idx,
+						'value_usd'   => isset( $kt['value_usd'] ) ? (float) $kt['value_usd'] : 0,
+						'qty'         => isset( $kt['qty'] ) ? (int) $kt['qty'] : 0,
+						'description' => isset( $kt['description'] ) ? (string) $kt['description'] : '',
+					);
+				}
+			}
+		}
 		?>
 		<div class="wrap">
+			<h1>Key Cards Management</h1>
+			<p>Create dynamic Key cards here. They appear on listing Keys pages (3 cards per row, horizontal scroll when more than 3). Cards with <code>0</code> available show as <strong>Fully Redeemed</strong>.</p>
+
+			<h2>Add New Key Card</h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="background:#fff; border:1px solid #ccd0d4; padding:16px; max-width:760px; display:grid; gap:10px;">
+				<input type="hidden" name="action" value="guru_save_key_card" />
+				<?php wp_nonce_field( 'guru_save_key_card' ); ?>
+				<select name="listing_id" required style="width:100%; max-width:100%;">
+					<option value="global">All Listings (Global Key)</option>
+					<?php foreach ( $listings as $lst ) : ?>
+						<option value="<?php echo (int) $lst->ID; ?>"><?php echo esc_html( $lst->post_title ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+					<input type="number" name="value_usd" min="1" step="0.01" required placeholder="Key Value US$ (e.g. 50)" />
+					<input type="number" name="qty" min="0" required placeholder="Available Qty (e.g. 3)" />
+				</div>
+				<textarea name="description" rows="2" placeholder="Short description of the Key..." style="width:100%;"></textarea>
+				<div><button type="submit" class="button button-primary">Add Key Card</button></div>
+			</form>
+
+			<h2 style="margin-top:24px;">Active Key Cards</h2>
+			<table class="widefat striped" style="margin-bottom:32px;">
+				<thead>
+					<tr>
+						<th>Venue / Scope</th>
+						<th>Key Value</th>
+						<th>Short Description</th>
+						<th>Available</th>
+						<th>Status</th>
+						<th>Action</th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $all_key_rows ) ) : ?>
+						<tr><td colspan="6">No Key cards added yet.</td></tr>
+					<?php else : ?>
+						<?php foreach ( $all_key_rows as $krow ) : ?>
+							<tr>
+								<td><strong><?php echo esc_html( $krow['venue_name'] ); ?></strong></td>
+								<td>US$<?php echo esc_html( number_format( $krow['value_usd'], 0 ) ); ?></td>
+								<td><?php echo esc_html( $krow['description'] ?: 'Short description of the Key' ); ?></td>
+								<td><?php echo (int) $krow['qty']; ?> Available</td>
+								<td><?php echo $krow['qty'] > 0 ? '<span style="color:#065f46;font-weight:600;">Active</span>' : '<span style="color:#64748b;">Fully Redeemed</span>'; ?></td>
+								<td>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
+										<input type="hidden" name="action" value="guru_delete_key_card" />
+										<input type="hidden" name="scope" value="<?php echo esc_attr( $krow['scope'] ); ?>" />
+										<input type="hidden" name="listing_id" value="<?php echo (int) $krow['listing_id']; ?>" />
+										<input type="hidden" name="index" value="<?php echo (int) $krow['index']; ?>" />
+										<?php wp_nonce_field( 'guru_delete_key_card' ); ?>
+										<button type="submit" class="button button-link-delete" onclick="return confirm('Delete this Key card?');">Delete</button>
+									</form>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+
+			<hr style="margin:32px 0;" />
+
 			<h1>Guru Points Rewards Store</h1>
 			<p>Portal URL: <a href="<?php echo esc_url( self::get_portal_url() ); ?>" target="_blank"><?php echo esc_html( self::get_portal_url() ); ?></a></p>
 
@@ -599,6 +704,84 @@ class Guru_Engine_Rewards {
 		if ( $id > 0 ) {
 			global $wpdb;
 			$wpdb->update( self::table_name(), array( 'status' => 'fulfilled' ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-rewards' ) );
+		exit;
+	}
+
+	/**
+	 * Saves a new Key card from WP Admin > Guru Engine > Key.
+	 */
+	public static function handle_admin_save_key_card() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		check_admin_referer( 'guru_save_key_card' );
+
+		$target    = isset( $_POST['listing_id'] ) ? sanitize_text_field( wp_unslash( $_POST['listing_id'] ) ) : 'global';
+		$value_usd = isset( $_POST['value_usd'] ) ? round( (float) $_POST['value_usd'], 2 ) : 0;
+		$qty       = isset( $_POST['qty'] ) ? max( 0, absint( $_POST['qty'] ) ) : 0;
+		$desc      = isset( $_POST['description'] ) ? sanitize_text_field( wp_unslash( $_POST['description'] ) ) : '';
+
+		if ( $value_usd > 0 ) {
+			$new_card = array(
+				'value_usd'   => $value_usd,
+				'qty'         => $qty,
+				'description' => $desc,
+			);
+			if ( 'global' === $target ) {
+				$global_keys = get_option( 'guru_global_keys_tiers', array() );
+				if ( ! is_array( $global_keys ) ) {
+					$global_keys = array();
+				}
+				$global_keys[] = $new_card;
+				update_option( 'guru_global_keys_tiers', $global_keys );
+			} else {
+				$listing_id = absint( $target );
+				if ( $listing_id > 0 ) {
+					$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+					if ( ! is_array( $tiers ) ) {
+						$tiers = array();
+					}
+					$tiers[] = $new_card;
+					update_post_meta( $listing_id, '_guru_keys_tiers', $tiers );
+					if ( ! get_post_meta( $listing_id, '_guru_voucher_unit_value', true ) ) {
+						update_post_meta( $listing_id, '_guru_voucher_unit_value', number_format( $value_usd, 2, '.', '' ) );
+					}
+				}
+			}
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-rewards' ) );
+		exit;
+	}
+
+	/**
+	 * Deletes a Key card from WP Admin > Guru Engine > Key.
+	 */
+	public static function handle_admin_delete_key_card() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		check_admin_referer( 'guru_delete_key_card' );
+
+		$scope      = isset( $_POST['scope'] ) ? sanitize_key( wp_unslash( $_POST['scope'] ) ) : '';
+		$listing_id = isset( $_POST['listing_id'] ) ? absint( $_POST['listing_id'] ) : 0;
+		$index      = isset( $_POST['index'] ) ? absint( $_POST['index'] ) : 0;
+
+		if ( 'global' === $scope ) {
+			$global_keys = get_option( 'guru_global_keys_tiers', array() );
+			if ( is_array( $global_keys ) && isset( $global_keys[ $index ] ) ) {
+				unset( $global_keys[ $index ] );
+				update_option( 'guru_global_keys_tiers', array_values( $global_keys ) );
+			}
+		} elseif ( 'listing' === $scope && $listing_id > 0 ) {
+			$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+			if ( is_array( $tiers ) && isset( $tiers[ $index ] ) ) {
+				unset( $tiers[ $index ] );
+				update_post_meta( $listing_id, '_guru_keys_tiers', array_values( $tiers ) );
+			}
 		}
 
 		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-rewards' ) );

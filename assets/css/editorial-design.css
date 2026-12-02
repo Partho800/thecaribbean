@@ -111,9 +111,29 @@ body:not(.guru-show-header-cart) header.c27-main-header .view-cart-contents {
 	margin-bottom: 24px;
 }
 
+.guru-ed-keys-grid.is-scrollable {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 18px;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	padding-bottom: 10px;
+	-webkit-overflow-scrolling: touch;
+}
+
+.guru-ed-keys-grid.is-scrollable .guru-ed-key-card {
+	flex: 0 0 calc((100% - 36px) / 3);
+	min-width: 240px;
+	scroll-snap-align: start;
+}
+
 @media (max-width: 767px) {
 	.guru-ed-keys-grid {
 		grid-template-columns: 1fr;
+	}
+	.guru-ed-keys-grid.is-scrollable .guru-ed-key-card {
+		flex: 0 0 82%;
+		min-width: 240px;
 	}
 }
 
@@ -128,7 +148,7 @@ body:not(.guru-show-header-cart) header.c27-main-header .view-cart-contents {
 }
 
 .guru-ed-key-card.is-depleted {
-	background: #f8fafc;
+	background: #f4f4f5;
 	color: #94a3b8;
 }
 
@@ -144,9 +164,9 @@ body:not(.guru-show-header-cart) header.c27-main-header .view-cart-contents {
 }
 
 .guru-ed-key-val {
-	font-size: 32px;
+	font-size: 38px;
 	font-weight: 400;
-	color: #0f172a;
+	color: #171D5C;
 	margin-bottom: 8px;
 }
 

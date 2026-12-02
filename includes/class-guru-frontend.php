@@ -259,7 +259,12 @@ class Guru_Engine_Frontend {
 		$venue_name   = get_the_title( $listing_id );
 		$raw_tiers    = get_post_meta( $listing_id, '_guru_keys_tiers', true );
 		$keys         = ! empty( $offers['keys'] ) && is_array( $offers['keys'] ) ? $offers['keys'] : array();
-		$display_keys = ( is_array( $raw_tiers ) && ! empty( $raw_tiers ) ) ? $raw_tiers : $keys;
+		$listing_keys = ( is_array( $raw_tiers ) && ! empty( $raw_tiers ) ) ? $raw_tiers : $keys;
+		$global_keys  = get_option( 'guru_global_keys_tiers', array() );
+		if ( ! is_array( $global_keys ) ) {
+			$global_keys = array();
+		}
+		$display_keys = array_merge( $listing_keys, $global_keys );
 		$has_voucher  = ! empty( $keys );
 		$has_partner  = ! empty( $offers['partner_privilege']['available'] );
 		$is_logged_in = is_user_logged_in();
@@ -281,19 +286,20 @@ class Guru_Engine_Frontend {
 
 				<h2 class="guru-ed-title">Keys at <?php echo esc_html( $venue_name ); ?></h2>
 
-				<div class="guru-ed-keys-grid" style="margin-top:20px;">
+				<div class="guru-ed-keys-grid <?php echo count( $display_keys ) > 3 ? 'is-scrollable' : ''; ?>" style="margin-top:20px;">
 					<?php if ( ! empty( $display_keys ) ) : ?>
 						<?php foreach ( $display_keys as $tier ) : ?>
 							<?php
-							$val = isset( $tier['value_usd'] ) ? (float) $tier['value_usd'] : 0;
-							$qty = isset( $tier['qty'] ) ? (int) $tier['qty'] : 0;
+							$val      = isset( $tier['value_usd'] ) ? (float) $tier['value_usd'] : 0;
+							$qty      = isset( $tier['qty'] ) ? (int) $tier['qty'] : 0;
+							$desc     = ! empty( $tier['description'] ) ? (string) $tier['description'] : 'Short description of the Key';
 							$depleted = ( $qty <= 0 );
 							?>
 							<div class="guru-ed-key-card <?php echo $depleted ? 'is-depleted' : ''; ?>">
 								<div>
 									<div class="guru-ed-key-top"><span>Key</span></div>
 									<div class="guru-ed-key-val">US$<?php echo esc_html( number_format( $val, 0 ) ); ?></div>
-									<div class="guru-ed-key-desc">Seeker+ exclusive privilege</div>
+									<div class="guru-ed-key-desc"><?php echo esc_html( $desc ); ?></div>
 									<div class="guru-ed-key-avail"><?php echo (int) $qty; ?> Available</div>
 								</div>
 								<?php if ( $depleted ) : ?>
