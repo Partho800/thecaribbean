@@ -204,6 +204,14 @@ body:not(.guru-show-header-cart) header.c27-main-header .view-cart-contents {
 	width: 100%;
 }
 
+.guru-ed-key-card .guru-ed-btn-navy,
+.guru-ed-key-card .guru-ed-btn-muted {
+	width: auto;
+	align-self: flex-start;
+	min-width: 170px;
+	padding: 12px 26px;
+}
+
 .guru-ed-btn-muted {
 	display: inline-block;
 	background: #ffffff;

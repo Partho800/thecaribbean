@@ -19,12 +19,14 @@ class Guru_Engine_Rewards {
 	public static function init() {
 		add_action( 'plugins_loaded', array( __CLASS__, 'maybe_create_table' ) );
 		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_seed_default_keys' ), 15 );
 		add_action( 'init', array( __CLASS__, 'ensure_rewards_page' ), 20 );
 		add_shortcode( 'guru_rewards_portal', array( __CLASS__, 'render_portal_shortcode' ) );
 
 		add_action( 'admin_post_guru_redeem_reward', array( __CLASS__, 'handle_redeem_reward' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ), 25 );
 		add_action( 'admin_post_guru_save_key_card', array( __CLASS__, 'handle_admin_save_key_card' ) );
+		add_action( 'admin_post_guru_update_key_card', array( __CLASS__, 'handle_admin_update_key_card' ) );
 		add_action( 'admin_post_guru_delete_key_card', array( __CLASS__, 'handle_admin_delete_key_card' ) );
 		add_action( 'admin_post_guru_save_reward_item', array( __CLASS__, 'handle_admin_save_reward' ) );
 		add_action( 'admin_post_guru_fulfill_reward', array( __CLASS__, 'handle_admin_fulfill' ) );
@@ -500,27 +502,49 @@ class Guru_Engine_Rewards {
 				}
 			}
 		}
+		$edit_item = null;
+		if ( isset( $_GET['edit_scope'], $_GET['edit_index'] ) ) {
+			$e_scope   = sanitize_key( wp_unslash( $_GET['edit_scope'] ) );
+			$e_listing = isset( $_GET['edit_listing'] ) ? absint( $_GET['edit_listing'] ) : 0;
+			$e_index   = absint( $_GET['edit_index'] );
+			foreach ( $all_key_rows as $krow ) {
+				if ( $krow['scope'] === $e_scope && (int) $krow['listing_id'] === $e_listing && (int) $krow['index'] === $e_index ) {
+					$edit_item = $krow;
+					break;
+				}
+			}
+		}
 		?>
 		<div class="wrap">
 			<h1>Key Cards Management</h1>
 			<p>Create dynamic Key cards here. They appear on listing Keys pages (3 cards per row, horizontal scroll when more than 3). Cards with <code>0</code> available show as <strong>Fully Redeemed</strong>.</p>
 
-			<h2>Add New Key Card</h2>
+			<h2><?php echo $edit_item ? 'Edit Key Card' : 'Add New Key Card'; ?></h2>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="background:#fff; border:1px solid #ccd0d4; padding:16px; max-width:760px; display:grid; gap:10px;">
-				<input type="hidden" name="action" value="guru_save_key_card" />
-				<?php wp_nonce_field( 'guru_save_key_card' ); ?>
-				<select name="listing_id" required style="width:100%; max-width:100%;">
-					<option value="global">All Listings (Global Key)</option>
+				<input type="hidden" name="action" value="<?php echo $edit_item ? 'guru_update_key_card' : 'guru_save_key_card'; ?>" />
+				<?php wp_nonce_field( $edit_item ? 'guru_update_key_card' : 'guru_save_key_card' ); ?>
+				<?php if ( $edit_item ) : ?>
+					<input type="hidden" name="orig_scope" value="<?php echo esc_attr( $edit_item['scope'] ); ?>" />
+					<input type="hidden" name="orig_listing_id" value="<?php echo (int) $edit_item['listing_id']; ?>" />
+					<input type="hidden" name="orig_index" value="<?php echo (int) $edit_item['index']; ?>" />
+				<?php endif; ?>
+				<select name="listing_id" required style="width:100%; max-width:100%;" <?php echo $edit_item ? 'disabled' : ''; ?>>
+					<option value="global" <?php selected( $edit_item && 'global' === $edit_item['scope'] ); ?>>All Listings (Global Key)</option>
 					<?php foreach ( $listings as $lst ) : ?>
-						<option value="<?php echo (int) $lst->ID; ?>"><?php echo esc_html( $lst->post_title ); ?></option>
+						<option value="<?php echo (int) $lst->ID; ?>" <?php selected( $edit_item && 'listing' === $edit_item['scope'] && (int) $edit_item['listing_id'] === (int) $lst->ID ); ?>><?php echo esc_html( $lst->post_title ); ?></option>
 					<?php endforeach; ?>
 				</select>
 				<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-					<input type="number" name="value_usd" min="1" step="0.01" required placeholder="Key Value US$ (e.g. 50)" />
-					<input type="number" name="qty" min="0" required placeholder="Available Qty (e.g. 3)" />
+					<input type="number" name="value_usd" min="1" step="0.01" required placeholder="Key Value US$ (e.g. 50)" value="<?php echo $edit_item ? esc_attr( $edit_item['value_usd'] ) : ''; ?>" />
+					<input type="number" name="qty" min="0" required placeholder="Available Qty (e.g. 3)" value="<?php echo $edit_item ? esc_attr( $edit_item['qty'] ) : ''; ?>" />
 				</div>
-				<textarea name="description" rows="2" placeholder="Short description of the Key..." style="width:100%;"></textarea>
-				<div><button type="submit" class="button button-primary">Add Key Card</button></div>
+				<textarea name="description" rows="2" placeholder="Short description of the Key..." style="width:100%;"><?php echo $edit_item ? esc_textarea( $edit_item['description'] ) : ''; ?></textarea>
+				<div style="display:flex; gap:10px; align-items:center;">
+					<button type="submit" class="button button-primary"><?php echo $edit_item ? 'Update Key Card' : 'Add Key Card'; ?></button>
+					<?php if ( $edit_item ) : ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=guru-engine-rewards' ) ); ?>" class="button">Cancel</a>
+					<?php endif; ?>
+				</div>
 			</form>
 
 			<h2 style="margin-top:24px;">Active Key Cards</h2>
@@ -540,6 +564,17 @@ class Guru_Engine_Rewards {
 						<tr><td colspan="6">No Key cards added yet.</td></tr>
 					<?php else : ?>
 						<?php foreach ( $all_key_rows as $krow ) : ?>
+							<?php
+							$edit_url = add_query_arg(
+								array(
+									'page'         => 'guru-engine-rewards',
+									'edit_scope'   => $krow['scope'],
+									'edit_listing' => $krow['listing_id'],
+									'edit_index'   => $krow['index'],
+								),
+								admin_url( 'admin.php' )
+							);
+							?>
 							<tr>
 								<td><strong><?php echo esc_html( $krow['venue_name'] ); ?></strong></td>
 								<td>US$<?php echo esc_html( number_format( $krow['value_usd'], 0 ) ); ?></td>
@@ -547,13 +582,14 @@ class Guru_Engine_Rewards {
 								<td><?php echo (int) $krow['qty']; ?> Available</td>
 								<td><?php echo $krow['qty'] > 0 ? '<span style="color:#065f46;font-weight:600;">Active</span>' : '<span style="color:#64748b;">Fully Redeemed</span>'; ?></td>
 								<td>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
+									<a href="<?php echo esc_url( $edit_url ); ?>" class="button button-small">Edit</a>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline; margin-left:4px;">
 										<input type="hidden" name="action" value="guru_delete_key_card" />
 										<input type="hidden" name="scope" value="<?php echo esc_attr( $krow['scope'] ); ?>" />
 										<input type="hidden" name="listing_id" value="<?php echo (int) $krow['listing_id']; ?>" />
 										<input type="hidden" name="index" value="<?php echo (int) $krow['index']; ?>" />
 										<?php wp_nonce_field( 'guru_delete_key_card' ); ?>
-										<button type="submit" class="button button-link-delete" onclick="return confirm('Delete this Key card?');">Delete</button>
+										<button type="submit" class="button button-small button-link-delete" onclick="return confirm('Delete this Key card?');">Delete</button>
 									</form>
 								</td>
 							</tr>
@@ -692,6 +728,78 @@ class Guru_Engine_Rewards {
 			if ( is_array( $tiers ) && isset( $tiers[ $index ] ) ) {
 				unset( $tiers[ $index ] );
 				update_post_meta( $listing_id, '_guru_keys_tiers', array_values( $tiers ) );
+			}
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-rewards' ) );
+		exit;
+	}
+
+	/**
+	 * Seeds 3 default Key cards once on plugin activation/load so admin & frontend show them immediately.
+	 */
+	public static function maybe_seed_default_keys() {
+		if ( get_option( 'guru_default_keys_seeded', false ) ) {
+			return;
+		}
+		$existing = get_option( 'guru_global_keys_tiers', array() );
+		if ( empty( $existing ) || ! is_array( $existing ) ) {
+			$defaults = array(
+				array(
+					'value_usd'   => 50,
+					'qty'         => 3,
+					'description' => 'Short description of the Key',
+				),
+				array(
+					'value_usd'   => 30,
+					'qty'         => 4,
+					'description' => 'Short description of the Key',
+				),
+				array(
+					'value_usd'   => 15,
+					'qty'         => 0,
+					'description' => 'Short description of the Key',
+				),
+			);
+			update_option( 'guru_global_keys_tiers', $defaults );
+		}
+		update_option( 'guru_default_keys_seeded', '1' );
+	}
+
+	/**
+	 * Updates an existing Key card from WP Admin > Guru Engine > Key.
+	 */
+	public static function handle_admin_update_key_card() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		check_admin_referer( 'guru_update_key_card' );
+
+		$scope      = isset( $_POST['orig_scope'] ) ? sanitize_key( wp_unslash( $_POST['orig_scope'] ) ) : '';
+		$listing_id = isset( $_POST['orig_listing_id'] ) ? absint( $_POST['orig_listing_id'] ) : 0;
+		$index      = isset( $_POST['orig_index'] ) ? absint( $_POST['orig_index'] ) : 0;
+		$value_usd  = isset( $_POST['value_usd'] ) ? round( (float) $_POST['value_usd'], 2 ) : 0;
+		$qty        = isset( $_POST['qty'] ) ? max( 0, absint( $_POST['qty'] ) ) : 0;
+		$desc       = isset( $_POST['description'] ) ? sanitize_text_field( wp_unslash( $_POST['description'] ) ) : '';
+
+		if ( $value_usd > 0 ) {
+			$updated = array(
+				'value_usd'   => $value_usd,
+				'qty'         => $qty,
+				'description' => $desc,
+			);
+			if ( 'global' === $scope ) {
+				$global_keys = get_option( 'guru_global_keys_tiers', array() );
+				if ( is_array( $global_keys ) && isset( $global_keys[ $index ] ) ) {
+					$global_keys[ $index ] = $updated;
+					update_option( 'guru_global_keys_tiers', array_values( $global_keys ) );
+				}
+			} elseif ( 'listing' === $scope && $listing_id > 0 ) {
+				$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+				if ( is_array( $tiers ) && isset( $tiers[ $index ] ) ) {
+					$tiers[ $index ] = $updated;
+					update_post_meta( $listing_id, '_guru_keys_tiers', array_values( $tiers ) );
+				}
 			}
 		}
 
