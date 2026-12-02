@@ -154,6 +154,63 @@ function thecaribbean_sync_area_unit_to_sqft( $value, $object_id, $meta_key, $si
 }
 add_filter( 'get_post_metadata', 'thecaribbean_sync_area_unit_to_sqft', 10, 4 );
 
+/**
+ * Ensures Jobs listings render with a cover-image preview card like other homepage cards,
+ * falling back to gallery/logo dynamically when no separate cover image is set.
+ *
+ * @param mixed  $value     Short-circuit value.
+ * @param int    $object_id Post ID.
+ * @param string $meta_key  Meta key.
+ * @param bool   $single    Whether a single value was requested.
+ * @return mixed
+ */
+function thecaribbean_jobs_card_cover_template( $value, $object_id, $meta_key, $single ) {
+	if ( is_admin() || 'case27_listing_type_result_template' !== $meta_key ) {
+		return $value;
+	}
+
+	remove_filter( 'get_post_metadata', 'thecaribbean_jobs_card_cover_template', 10 );
+	$raw = get_post_meta( $object_id, 'case27_listing_type_result_template', true );
+	add_filter( 'get_post_metadata', 'thecaribbean_jobs_card_cover_template', 10, 4 );
+
+	if ( empty( $raw ) ) {
+		return $value;
+	}
+
+	$is_ser = is_string( $raw ) && is_serialized( $raw );
+	$data   = $is_ser ? @unserialize( $raw ) : $raw;
+	if ( is_array( $data ) && isset( $data['template'] ) && 'list-view' === $data['template'] ) {
+		$data['template'] = 'default';
+		return array( $is_ser ? serialize( $data ) : $data );
+	}
+
+	return $value;
+}
+add_filter( 'get_post_metadata', 'thecaribbean_jobs_card_cover_template', 10, 4 );
+
+/**
+ * Provides dynamic cover image fallback (gallery/logo) for listings without a separate cover image.
+ *
+ * @param string                    $cover   Default cover URL.
+ * @param \MyListing\Src\Listing    $listing Listing object.
+ * @return string
+ */
+function thecaribbean_default_listing_cover_fallback( $cover, $listing ) {
+	if ( ! empty( $cover ) || ! is_object( $listing ) ) {
+		return $cover;
+	}
+	$gallery = $listing->get_field( 'gallery' );
+	if ( ! empty( $gallery ) && is_array( $gallery ) ) {
+		$first = reset( $gallery );
+		if ( ! empty( $first ) ) {
+			return is_string( $first ) ? $first : '';
+		}
+	}
+	$logo = method_exists( $listing, 'get_logo' ) ? $listing->get_logo( 'large' ) : '';
+	return $logo ?: $cover;
+}
+add_filter( 'mylisting\listing\get_cover_image\default', 'thecaribbean_default_listing_cover_fallback', 10, 2 );
+
 // Load Guru Engine modules.
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-db.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-roles.php';
