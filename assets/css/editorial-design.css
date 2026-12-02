@@ -66,9 +66,9 @@ body.home header.c27-main-header.header-scroll .header-button a.buttons.button-1
 	border-bottom: 1px solid #13266E !important;
 }
 
-/* Header right: hide cart icon and header CTA button; keep user icon + "Sign in or Register" */
+/* Header right: hide header CTA button; show cart icon only for Seeker+ and Admin */
 header.c27-main-header .header-button,
-header.c27-main-header .view-cart-contents {
+body:not(.guru-show-header-cart) header.c27-main-header .view-cart-contents {
 	display: none !important;
 }
 

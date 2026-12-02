@@ -37,6 +37,7 @@ class Guru_Engine_Roles {
 		add_filter( 'woocommerce_registration_redirect', array( __CLASS__, 'redirect_seeker_plus_after_register' ), 50 );
 		add_filter( 'pre_option_woocommerce_registration_generate_password', array( __CLASS__, 'force_register_password_field' ) );
 		add_filter( 'mylisting/dashboard/greeting/username', array( __CLASS__, 'filter_dashboard_greeting_name' ) );
+		add_filter( 'body_class', array( __CLASS__, 'add_header_cart_body_class' ) );
 
 		// Dashboard endpoint renderers.
 		add_action( 'woocommerce_account_guru-messages_endpoint', array( __CLASS__, 'render_messages_tab' ) );
