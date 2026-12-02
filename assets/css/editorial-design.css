@@ -608,7 +608,7 @@ body.woocommerce-account .sign-in-wrapper {
 
 .sign-in-wrapper {
 	display: grid !important;
-	grid-template-columns: 480px 1fr !important;
+	grid-template-columns: 500px 1fr !important;
 	min-height: calc(100vh - 80px) !important;
 	background: #ffffff !important;
 }
@@ -667,7 +667,7 @@ body.woocommerce-account .sign-in-wrapper {
 	box-shadow: none !important;
 	border: none !important;
 	width: 100% !important;
-	max-width: 480px !important;
+	max-width: 500px !important;
 	margin-left: auto !important;
 	margin-right: auto !important;
 }
