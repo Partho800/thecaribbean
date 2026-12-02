@@ -36,6 +36,7 @@ class Guru_Engine_Roles {
 		add_filter( 'woocommerce_registration_errors', array( __CLASS__, 'validate_register_terms' ), 10, 3 );
 		add_filter( 'woocommerce_registration_redirect', array( __CLASS__, 'redirect_seeker_plus_after_register' ), 50 );
 		add_filter( 'pre_option_woocommerce_registration_generate_password', array( __CLASS__, 'force_register_password_field' ) );
+		add_filter( 'mylisting/dashboard/greeting/username', array( __CLASS__, 'filter_dashboard_greeting_name' ) );
 
 		// Dashboard endpoint renderers.
 		add_action( 'woocommerce_account_guru-messages_endpoint', array( __CLASS__, 'render_messages_tab' ) );
@@ -719,6 +720,20 @@ class Guru_Engine_Roles {
 	 */
 	public static function force_register_password_field() {
 		return 'no';
+	}
+
+	/**
+	 * Shows the logged-in user's dynamic display name (or username) in Dashboard "Hello, ...!" greeting.
+	 *
+	 * @param string $name Default greeting name.
+	 * @return string
+	 */
+	public static function filter_dashboard_greeting_name( $name ) {
+		$user = wp_get_current_user();
+		if ( $user && $user->exists() ) {
+			return $user->display_name ?: $user->user_login;
+		}
+		return $name;
 	}
 
 	/**
