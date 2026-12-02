@@ -232,6 +232,7 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-rest.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-woocommerce.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-frontend.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-rewards.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-islands.php';
 
 Guru_Engine_DB::init();
 Guru_Engine_Roles::init();
@@ -240,11 +241,13 @@ Guru_Engine_REST::init();
 Guru_Engine_WooCommerce::init();
 Guru_Engine_Frontend::init();
 Guru_Engine_Rewards::init();
+Guru_Engine_Islands::init();
 
 register_activation_hook( __FILE__, function () {
 	Guru_Engine_DB::create_tables();
 	Guru_Engine_Roles::register_roles_and_endpoints();
 	Guru_Engine_WooCommerce::register_account_endpoint();
 	Guru_Engine_WooCommerce::ensure_explorer_product();
+	Guru_Engine_Islands::register_post_type();
 	flush_rewrite_rules();
 } );
