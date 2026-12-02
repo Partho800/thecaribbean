@@ -27,7 +27,6 @@ class Guru_Engine_WooCommerce {
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'add_account_menu_item' ) );
 		add_filter( 'wp_nav_menu_items', array( __CLASS__, 'add_mylisting_user_menu_item' ), 10, 2 );
 		add_action( 'woocommerce_account_explorer-card_endpoint', array( __CLASS__, 'render_account_card_tab' ) );
-		add_action( 'woocommerce_account_dashboard', array( __CLASS__, 'render_dashboard_card_widget' ) );
 
 		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'handle_order_completed' ) );
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'handle_order_completed' ) );
