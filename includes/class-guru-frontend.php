@@ -159,18 +159,20 @@ class Guru_Engine_Frontend {
 			</div>
 		<?php else : ?>
 			<?php
-			$first_name = get_user_meta( $user->ID, 'first_name', true );
-			if ( empty( $first_name ) ) {
-				$first_name = $user->display_name;
+			$full_name   = trim( get_user_meta( $user->ID, 'first_name', true ) . ' ' . get_user_meta( $user->ID, 'last_name', true ) );
+			$member_name = $user->display_name ?: ( $full_name ?: $user->user_login );
+			$avatar_id   = get_user_meta( $user->ID, '_mylisting_profile_picture', true );
+			$avatar_url  = $avatar_id ? wp_get_attachment_image_url( (int) $avatar_id, 'thumbnail' ) : '';
+			if ( ! $avatar_url ) {
+				$avatar_url = get_avatar_url( $user->ID, array( 'size' => 160 ) );
 			}
-			$avatar_url = get_avatar_url( $user->ID, array( 'size' => 160 ) );
 			?>
 			<div class="guru-card guru-card-green">
 				<div class="guru-status-badge guru-badge-green">SEEKER + ACTIVE</div>
 				<div class="guru-member-header">
-					<img src="<?php echo esc_url( $avatar_url ); ?>" alt="<?php echo esc_attr( $first_name ); ?>" class="guru-member-avatar" />
+					<img src="<?php echo esc_url( $avatar_url ); ?>" alt="<?php echo esc_attr( $member_name ); ?>" class="guru-member-avatar" />
 					<div>
-						<h2><?php echo esc_html( $first_name ); ?></h2>
+						<h2><?php echo esc_html( $member_name ); ?></h2>
 						<p class="guru-meta-line">Card ID: <strong><?php echo esc_html( $card_code ); ?></strong> &bull; Tier: <strong>Seeker +</strong></p>
 					</div>
 				</div>
