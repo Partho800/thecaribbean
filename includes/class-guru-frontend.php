@@ -483,9 +483,8 @@ class Guru_Engine_Frontend {
 		$first_name = trim( (string) get_user_meta( $user_id, 'first_name', true ) );
 		$last_name  = trim( (string) get_user_meta( $user_id, 'last_name', true ) );
 		$full_name  = trim( $first_name . ' ' . $last_name );
-		if ( '' === $full_name ) {
-			$full_name = $user->display_name;
-		}
+		$card_name  = $user->display_name ?: ( $full_name ?: $user->user_login );
+		$full_name  = $card_name;
 		$verify_url = ! empty( $card_code ) ? home_url( '/verify/?card=' . rawurlencode( $card_code ) ) : '';
 
 		$table = Guru_Engine_DB::table_name();
