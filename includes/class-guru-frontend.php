@@ -35,8 +35,12 @@ class Guru_Engine_Frontend {
 		$css_ver = file_exists( dirname( __DIR__ ) . '/' . $css_rel ) ? (string) filemtime( dirname( __DIR__ ) . '/' . $css_rel ) : '1.0.0';
 		$js_ver  = file_exists( dirname( __DIR__ ) . '/' . $js_rel ) ? (string) filemtime( dirname( __DIR__ ) . '/' . $js_rel ) : '1.0.0';
 
+		$qr_rel  = 'assets/js/jquery.qrcode.min.js';
+		$qr_ver  = file_exists( dirname( __DIR__ ) . '/' . $qr_rel ) ? (string) filemtime( dirname( __DIR__ ) . '/' . $qr_rel ) : '1.0.0';
+		wp_enqueue_script( 'guru-qrcode', plugin_dir_url( $plugin_file ) . $qr_rel, array( 'jquery' ), $qr_ver, true );
+
 		wp_enqueue_style( 'guru-engine-css', plugin_dir_url( $plugin_file ) . $css_rel, array(), $css_ver );
-		wp_enqueue_script( 'guru-engine-js', plugin_dir_url( $plugin_file ) . $js_rel, array(), $js_ver, true );
+		wp_enqueue_script( 'guru-engine-js', plugin_dir_url( $plugin_file ) . $js_rel, array( 'jquery', 'guru-qrcode' ), $js_ver, true );
 		wp_localize_script(
 			'guru-engine-js',
 			'GuruEngineConfig',

@@ -156,17 +156,20 @@
 			});
 		}
 
-		// Digital QR code renderer (uses QR Server image with graceful fallback)
+		// Digital QR code renderer (pure client-side code-generated canvas, zero external image)
 		var qrBoxes = document.querySelectorAll('.guru-qr-box[data-qr-url]');
 		qrBoxes.forEach(function (box) {
 			var url = box.getAttribute('data-qr-url');
 			if (!url) return;
-			var img = document.createElement('img');
-			img.width = 140;
-			img.height = 140;
-			img.alt = 'Explorer+ QR Code';
-			img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=' + encodeURIComponent(url);
-			box.appendChild(img);
+			box.innerHTML = '';
+			if (window.jQuery && typeof window.jQuery.fn.qrcode === 'function') {
+				window.jQuery(box).qrcode({
+					render: 'canvas',
+					width: 140,
+					height: 140,
+					text: url
+				});
+			}
 		});
 
 		// Mobile-only Homepage: merge BROWSE category rows, ensure circle icons & add "See all" links
