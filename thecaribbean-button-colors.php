@@ -211,6 +211,18 @@ function thecaribbean_default_listing_cover_fallback( $cover, $listing ) {
 }
 add_filter( 'mylisting\listing\get_cover_image\default', 'thecaribbean_default_listing_cover_fallback', 10, 2 );
 
+/**
+ * Clears cached MyListing listing_feed transients once so live sites pick up the Jobs cover-card layout.
+ */
+add_action( 'init', function () {
+	if ( get_option( 'thecaribbean_jobs_cache_flushed_v1' ) ) {
+		return;
+	}
+	global $wpdb;
+	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\_transient\_listing\_feed\_%' OR option_name LIKE '\_transient\_timeout\_listing\_feed\_%'" );
+	update_option( 'thecaribbean_jobs_cache_flushed_v1', '1', false );
+} );
+
 // Load Guru Engine modules.
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-db.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-roles.php';
