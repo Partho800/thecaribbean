@@ -20,6 +20,7 @@ class Guru_Engine_Islands {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ), 10 );
 		add_action( 'init', array( __CLASS__, 'maybe_seed_default_islands' ), 20 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ), 26 );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_media' ) );
 		add_action( 'admin_post_guru_save_island', array( __CLASS__, 'handle_admin_save' ) );
 		add_action( 'admin_post_guru_delete_island', array( __CLASS__, 'handle_admin_delete' ) );
 		add_shortcode( 'guru_explore_islands', array( __CLASS__, 'render_shortcode' ) );
@@ -102,6 +103,17 @@ class Guru_Engine_Islands {
 	}
 
 	/**
+	 * Enqueues WordPress Media Library scripts on the Islands admin page.
+	 *
+	 * @param string $hook_suffix Current admin page hook.
+	 */
+	public static function enqueue_admin_media( $hook_suffix ) {
+		if ( false !== strpos( (string) $hook_suffix, 'guru-engine-islands' ) ) {
+			wp_enqueue_media();
+		}
+	}
+
+	/**
 	 * Registers WP Admin > Guru Engine > Islands submenu.
 	 */
 	public static function register_admin_menu() {
@@ -155,7 +167,14 @@ class Guru_Engine_Islands {
 					<input type="number" name="menu_order" min="0" placeholder="Order (e.g. 1)" value="<?php echo $edit_post ? (int) $edit_post->menu_order : ( count( $islands ) + 1 ); ?>" />
 				</div>
 
-				<input type="url" name="image_url" placeholder="Card Image URL (optional — leave blank for minimalist illustration)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_image', true ) ) : ''; ?>" style="width:100%;" />
+				<?php $edit_img = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_image', true ) : ''; ?>
+				<div style="display:flex; gap:8px; align-items:center;">
+					<input type="url" id="guru_island_image_url" name="image_url" placeholder="Card Image URL (or choose from WordPress Media Library)" value="<?php echo esc_attr( $edit_img ); ?>" style="flex:1;" />
+					<button type="button" id="guru_island_media_btn" class="button">Select Image</button>
+				</div>
+				<div id="guru_island_image_preview" style="<?php echo $edit_img ? '' : 'display:none;'; ?>">
+					<img src="<?php echo esc_url( $edit_img ); ?>" alt="" style="max-width:100px; height:auto; border:1px solid #ccd0d4;" />
+				</div>
 
 				<?php $cur_art = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_art', true ) : 'peaks'; ?>
 				<select name="art_style" style="width:100%; max-width:100%;">
@@ -222,6 +241,32 @@ class Guru_Engine_Islands {
 				</tbody>
 			</table>
 		</div>
+		<script>
+		jQuery(function($) {
+			var frame;
+			$('#guru_island_media_btn').on('click', function(e) {
+				e.preventDefault();
+				if (frame) {
+					frame.open();
+					return;
+				}
+				frame = wp.media({
+					title: 'Select Island Image',
+					button: { text: 'Use This Image' },
+					multiple: false
+				});
+				frame.on('select', function() {
+					var attachment = frame.state().get('selection').first().toJSON();
+					if (attachment && attachment.url) {
+						$('#guru_island_image_url').val(attachment.url);
+						$('#guru_island_image_preview img').attr('src', attachment.url);
+						$('#guru_island_image_preview').show();
+					}
+				});
+				frame.open();
+			});
+		});
+		</script>
 		<?php
 	}
 
@@ -330,11 +375,6 @@ class Guru_Engine_Islands {
 		ob_start();
 		?>
 		<section class="guru-isl-section" id="<?php echo esc_attr( $uid ); ?>">
-			<div class="guru-isl-header">
-				<div class="guru-isl-eyebrow">BEGIN ANYWHERE</div>
-				<h2 class="guru-isl-title">Explore by island</h2>
-			</div>
-
 			<div class="guru-isl-track" role="region" aria-label="Explore by island">
 				<?php foreach ( $islands as $isl ) : ?>
 					<?php
