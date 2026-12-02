@@ -17,6 +17,7 @@ class Guru_Engine_Frontend {
 	public static function init() {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), PHP_INT_MAX );
 		add_action( 'template_redirect', array( __CLASS__, 'handle_verify_route' ), 1 );
+		add_action( 'wp_footer', array( __CLASS__, 'render_auth_side_image_script' ), 99 );
 		add_shortcode( 'guru_listing_offers', array( __CLASS__, 'render_listing_offers_shortcode' ) );
 		add_shortcode( 'guru_member_card', array( __CLASS__, 'render_member_card_shortcode' ) );
 	}
@@ -643,5 +644,30 @@ class Guru_Engine_Frontend {
 		</div>
 		<?php
 		return ob_get_clean();
+	}
+
+	/**
+	 * Appends the admin-configurable right-side image panel to the Login / Register split screen.
+	 */
+	public static function render_auth_side_image_script() {
+		if ( is_user_logged_in() || ! function_exists( 'is_account_page' ) || ! is_account_page() ) {
+			return;
+		}
+		$img_url = (string) get_option( 'guru_auth_side_image_url', '' );
+		if ( ! $img_url ) {
+			$img_url = content_url( '/uploads/2026/11/a7c3290fb30ac4.jpg' );
+		}
+		?>
+		<script>
+		(function() {
+			var wrap = document.querySelector('.sign-in-wrapper');
+			if (!wrap || wrap.querySelector('.guru-auth-side-image')) return;
+			var panel = document.createElement('div');
+			panel.className = 'guru-auth-side-image';
+			panel.style.backgroundImage = 'url(' + <?php echo wp_json_encode( esc_url_raw( $img_url ) ); ?> + ')';
+			wrap.appendChild(panel);
+		})();
+		</script>
+		<?php
 	}
 }

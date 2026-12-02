@@ -597,7 +597,51 @@ header.c27-main-header .view-cart-contents {
 	text-transform: uppercase;
 }
 
-/* Editorial Sign in / Register form styling */
+/* Editorial Sign in / Register form styling — Full-bleed Split Screen */
+body.woocommerce-account .c27-main-content:has(.sign-in-wrapper),
+body.woocommerce-account .sign-in-wrapper {
+	padding: 0 !important;
+	margin: 0 !important;
+	width: 100% !important;
+	max-width: 100% !important;
+}
+
+.sign-in-wrapper {
+	display: grid !important;
+	grid-template-columns: minmax(420px, 46%) 1fr !important;
+	min-height: calc(100vh - 80px) !important;
+	background: #ffffff !important;
+}
+
+.sign-in-wrapper .login-container {
+	display: flex !important;
+	flex-direction: column !important;
+	justify-content: center !important;
+	padding: 36px 48px !important;
+	margin: 0 auto !important;
+}
+
+.guru-auth-side-image {
+	width: 100%;
+	height: 100%;
+	min-height: calc(100vh - 80px);
+	background-size: cover;
+	background-position: center;
+	background-repeat: no-repeat;
+}
+
+@media (max-width: 991px) {
+	.sign-in-wrapper {
+		grid-template-columns: 1fr !important;
+	}
+	.guru-auth-side-image {
+		display: none;
+	}
+	.sign-in-wrapper .login-container {
+		padding: 24px 20px !important;
+	}
+}
+
 .sign-in-wrapper .login-container,
 .sign-in-wrapper .login-content,
 .sign-in-wrapper .sign-in-box {

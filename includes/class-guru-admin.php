@@ -27,6 +27,7 @@ class Guru_Engine_Admin {
 		add_action( 'admin_post_guru_export_payouts_csv', array( __CLASS__, 'handle_export_csv' ) );
 		add_action( 'admin_post_guru_mark_batch_paid', array( __CLASS__, 'handle_mark_batch_paid' ) );
 		add_action( 'admin_post_guru_admin_reply_message', array( __CLASS__, 'handle_admin_reply_message' ) );
+		add_action( 'admin_post_guru_save_auth_image', array( __CLASS__, 'handle_save_auth_image' ) );
 	}
 
 	/**
@@ -436,6 +437,15 @@ class Guru_Engine_Admin {
 			'manage_options',
 			'guru-engine-messages',
 			array( __CLASS__, 'render_messages_page' )
+		);
+
+		add_submenu_page(
+			'guru-engine-payouts',
+			'Auth Page Image',
+			'Auth Page Image',
+			'manage_options',
+			'guru-engine-auth-image',
+			array( __CLASS__, 'render_auth_image_page' )
 		);
 	}
 
@@ -1256,5 +1266,69 @@ class Guru_Engine_Admin {
 			</table>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Renders WP Admin > Guru Engine > Auth Page Image setting page.
+	 */
+	public static function render_auth_image_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		wp_enqueue_media();
+		$img_url = (string) get_option( 'guru_auth_side_image_url', '' );
+		?>
+		<div class="wrap">
+			<h1>Login &amp; Register Page — Side Image</h1>
+			<?php if ( ! empty( $_GET['saved'] ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p>Auth page image updated.</p></div>
+			<?php endif; ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="max-width:680px; background:#fff; border:1px solid #ccd0d4; padding:20px; margin-top:14px;">
+				<input type="hidden" name="action" value="guru_save_auth_image" />
+				<?php wp_nonce_field( 'guru_save_auth_image' ); ?>
+				<p><label for="guru_auth_side_image_url"><strong>Right-Side Image URL</strong></label></p>
+				<div style="display:flex; gap:8px; margin-bottom:14px;">
+					<input type="url" id="guru_auth_side_image_url" name="guru_auth_side_image_url" value="<?php echo esc_attr( $img_url ); ?>" class="regular-text" style="flex:1;" placeholder="https://..." />
+					<button type="button" class="button" id="guru-pick-auth-image">Choose Image</button>
+				</div>
+				<?php if ( $img_url ) : ?>
+					<div style="margin-bottom:14px;">
+						<img id="guru-auth-preview" src="<?php echo esc_url( $img_url ); ?>" style="max-width:100%; max-height:260px; object-fit:cover; display:block;" />
+					</div>
+				<?php else : ?>
+					<img id="guru-auth-preview" src="" style="max-width:100%; max-height:260px; object-fit:cover; display:none; margin-bottom:14px;" />
+				<?php endif; ?>
+				<button type="submit" class="button button-primary">Save Image</button>
+			</form>
+			<script>
+			jQuery(function($) {
+				$('#guru-pick-auth-image').on('click', function(e) {
+					e.preventDefault();
+					var frame = wp.media({ title: 'Select Login / Register Side Image', multiple: false, library: { type: 'image' } });
+					frame.on('select', function() {
+						var att = frame.state().get('selection').first().toJSON();
+						$('#guru_auth_side_image_url').val(att.url);
+						$('#guru-auth-preview').attr('src', att.url).show();
+					});
+					frame.open();
+				});
+			});
+			</script>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Saves the Login & Register side image URL.
+	 */
+	public static function handle_save_auth_image() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		check_admin_referer( 'guru_save_auth_image' );
+		$url = isset( $_POST['guru_auth_side_image_url'] ) ? esc_url_raw( wp_unslash( $_POST['guru_auth_side_image_url'] ) ) : '';
+		update_option( 'guru_auth_side_image_url', $url );
+		wp_safe_redirect( add_query_arg( 'saved', '1', admin_url( 'admin.php?page=guru-engine-auth-image' ) ) );
+		exit;
 	}
 }
