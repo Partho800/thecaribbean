@@ -1319,3 +1319,63 @@ body.guru-seeker-plus-checkout #payment #place_order {
 .guru-isl-presented-tag {
 	color: rgba(255, 255, 255, 0.78);
 }
+
+/* Island Details Intro & 2x2 Facts Strip */
+.guru-isl-intro-section {
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 56px 24px 64px;
+	border-bottom: 1px solid #e2e8f0;
+}
+
+.guru-isl-intro-grid {
+	display: grid;
+	grid-template-columns: 1.15fr 1fr;
+	gap: 48px;
+	align-items: start;
+}
+
+.guru-isl-intro-text {
+	font-size: 22px;
+	line-height: 1.5;
+	font-weight: 400;
+	color: #1e293b;
+	margin: 0;
+	max-width: 540px;
+}
+
+.guru-isl-facts-grid {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 28px 36px;
+}
+
+.guru-isl-fact-label {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: #64748b;
+	margin-bottom: 6px;
+}
+
+.guru-isl-fact-val {
+	font-size: 15px;
+	font-weight: 400;
+	color: #0f172a;
+	line-height: 1.45;
+}
+
+@media (max-width: 767px) {
+	.guru-isl-intro-grid {
+		grid-template-columns: 1fr;
+		gap: 32px;
+	}
+	.guru-isl-intro-text {
+		font-size: 19px;
+	}
+	.guru-isl-facts-grid {
+		grid-template-columns: 1fr 1fr;
+		gap: 20px;
+	}
+}

@@ -19,6 +19,7 @@ class Guru_Engine_Islands {
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ), 10 );
 		add_action( 'init', array( __CLASS__, 'maybe_seed_default_islands' ), 20 );
+		add_action( 'init', array( __CLASS__, 'maybe_backfill_default_island_details' ), 21 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ), 26 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_media' ) );
 		add_action( 'admin_post_guru_save_island', array( __CLASS__, 'handle_admin_save' ) );
@@ -53,6 +54,86 @@ class Guru_Engine_Islands {
 	}
 
 	/**
+	 * Returns the 7 default Caribbean islands and their editorial details.
+	 *
+	 * @return array
+	 */
+	private static function get_default_islands_data() {
+		return array(
+			array(
+				'title'         => 'Saint Lucia',
+				'art'           => 'peaks',
+				'order'         => 1,
+				'note'          => 'Dramatic twin Pitons, rainforests and quiet coves — Saint Lucia rewards travellers who look beyond the resorts.',
+				'best_time'     => 'December – May',
+				'getting_there' => 'Hewanorra (UVF), George F. L. Charles (SLU)',
+				'language'      => 'English, Kwéyòl',
+				'currency'      => 'XCD (Eastern Caribbean Dollar)',
+			),
+			array(
+				'title'         => 'Barbados',
+				'art'           => 'pier',
+				'order'         => 2,
+				'note'          => 'Polished West Coast dining, Atlantic surf on the east and a culinary scene rooted in centuries of island heritage.',
+				'best_time'     => 'December – April',
+				'getting_there' => 'Grantley Adams International (BGI)',
+				'language'      => 'English, Bajan',
+				'currency'      => 'BBD (Barbadian Dollar)',
+			),
+			array(
+				'title'         => 'Grenada',
+				'art'           => 'sail',
+				'order'         => 3,
+				'note'          => 'The Spice Isle pairs nutmeg-scented hills with unspoiled anchorages and some of the region’s finest chocolate.',
+				'best_time'     => 'January – May',
+				'getting_there' => 'Maurice Bishop International (GND)',
+				'language'      => 'English',
+				'currency'      => 'XCD (Eastern Caribbean Dollar)',
+			),
+			array(
+				'title'         => 'Antigua',
+				'art'           => 'sunset',
+				'order'         => 4,
+				'note'          => 'Harbour-rich sailing waters, historic dockyards and sunlit beaches — Antigua moves to an effortless maritime rhythm.',
+				'best_time'     => 'December – April',
+				'getting_there' => 'V. C. Bird International (ANU)',
+				'language'      => 'English',
+				'currency'      => 'XCD (Eastern Caribbean Dollar)',
+			),
+			array(
+				'title'         => 'Jamaica',
+				'art'           => 'peaks',
+				'order'         => 5,
+				'note'          => 'From Blue Mountain coffee estates to Montego Bay’s coastline and Kingston’s music, Jamaica is vivid in every sense.',
+				'best_time'     => 'November – April',
+				'getting_there' => 'Sangster (MBJ), Norman Manley (KIN)',
+				'language'      => 'English, Jamaican Patois',
+				'currency'      => 'JMD (Jamaican Dollar)',
+			),
+			array(
+				'title'         => 'The Bahamas',
+				'art'           => 'pier',
+				'order'         => 6,
+				'note'          => 'Seven hundred islands of luminous shallows, Out Island hideaways and refined Nassau hospitality.',
+				'best_time'     => 'December – April',
+				'getting_there' => 'Lynden Pindling International (NAS)',
+				'language'      => 'English',
+				'currency'      => 'BSD (Bahamian Dollar)',
+			),
+			array(
+				'title'         => 'Turks & Caicos',
+				'art'           => 'sail',
+				'order'         => 7,
+				'note'          => 'Powder-white Grace Bay sands, world-class reef diving and discreet private-island sanctuaries.',
+				'best_time'     => 'December – April',
+				'getting_there' => 'Providenciales International (PLS)',
+				'language'      => 'English',
+				'currency'      => 'USD (US Dollar)',
+			),
+		);
+	}
+
+	/**
 	 * Seeds 7 default Caribbean islands once on plugin load/activation.
 	 */
 	public static function maybe_seed_default_islands() {
@@ -70,17 +151,7 @@ class Guru_Engine_Islands {
 		);
 
 		if ( empty( $existing ) ) {
-			$defaults = array(
-				array( 'title' => 'Saint Lucia', 'art' => 'peaks', 'order' => 1 ),
-				array( 'title' => 'Barbados', 'art' => 'pier', 'order' => 2 ),
-				array( 'title' => 'Grenada', 'art' => 'sail', 'order' => 3 ),
-				array( 'title' => 'Antigua', 'art' => 'sunset', 'order' => 4 ),
-				array( 'title' => 'Jamaica', 'art' => 'peaks', 'order' => 5 ),
-				array( 'title' => 'The Bahamas', 'art' => 'pier', 'order' => 6 ),
-				array( 'title' => 'Turks & Caicos', 'art' => 'sail', 'order' => 7 ),
-			);
-
-			foreach ( $defaults as $item ) {
+			foreach ( self::get_default_islands_data() as $item ) {
 				$pid = wp_insert_post(
 					array(
 						'post_type'    => self::CPT_SLUG,
@@ -93,13 +164,59 @@ class Guru_Engine_Islands {
 				if ( $pid && ! is_wp_error( $pid ) ) {
 					update_post_meta( $pid, '_guru_island_art', $item['art'] );
 					update_post_meta( $pid, '_guru_island_image', '' );
-					update_post_meta( $pid, '_guru_island_note', '' );
+					update_post_meta( $pid, '_guru_island_note', $item['note'] );
+					update_post_meta( $pid, '_guru_island_best_time', $item['best_time'] );
+					update_post_meta( $pid, '_guru_island_getting_there', $item['getting_there'] );
+					update_post_meta( $pid, '_guru_island_language', $item['language'] );
+					update_post_meta( $pid, '_guru_island_currency', $item['currency'] );
 				}
 			}
 		}
 
 		update_option( 'guru_default_islands_seeded', '1' );
+		update_option( 'guru_default_islands_details_seeded', '1' );
 		flush_rewrite_rules( false );
+	}
+
+	/**
+	 * One-time backfill of editorial intro & facts for the 7 default islands if not yet populated.
+	 */
+	public static function maybe_backfill_default_island_details() {
+		if ( get_option( 'guru_default_islands_details_seeded', false ) ) {
+			return;
+		}
+		$by_title = array();
+		foreach ( self::get_default_islands_data() as $item ) {
+			$by_title[ $item['title'] ] = $item;
+		}
+		$islands = get_posts(
+			array(
+				'post_type'      => self::CPT_SLUG,
+				'post_status'    => 'any',
+				'posts_per_page' => 50,
+			)
+		);
+		foreach ( $islands as $isl ) {
+			if ( isset( $by_title[ $isl->post_title ] ) ) {
+				$d = $by_title[ $isl->post_title ];
+				if ( '' === (string) get_post_meta( $isl->ID, '_guru_island_note', true ) ) {
+					update_post_meta( $isl->ID, '_guru_island_note', $d['note'] );
+				}
+				if ( '' === (string) get_post_meta( $isl->ID, '_guru_island_best_time', true ) ) {
+					update_post_meta( $isl->ID, '_guru_island_best_time', $d['best_time'] );
+				}
+				if ( '' === (string) get_post_meta( $isl->ID, '_guru_island_getting_there', true ) ) {
+					update_post_meta( $isl->ID, '_guru_island_getting_there', $d['getting_there'] );
+				}
+				if ( '' === (string) get_post_meta( $isl->ID, '_guru_island_language', true ) ) {
+					update_post_meta( $isl->ID, '_guru_island_language', $d['language'] );
+				}
+				if ( '' === (string) get_post_meta( $isl->ID, '_guru_island_currency', true ) ) {
+					update_post_meta( $isl->ID, '_guru_island_currency', $d['currency'] );
+				}
+			}
+		}
+		update_option( 'guru_default_islands_details_seeded', '1' );
 	}
 
 	/**
@@ -184,7 +301,14 @@ class Guru_Engine_Islands {
 					<option value="sunset" <?php selected( $cur_art, 'sunset' ); ?>>Default Illustration: Horizon Sunset</option>
 				</select>
 
-				<textarea name="details_note" rows="2" placeholder="Coming Soon / Details Page Note (optional)..." style="width:100%;"><?php echo $edit_post ? esc_textarea( (string) get_post_meta( $edit_post->ID, '_guru_island_note', true ) ) : ''; ?></textarea>
+				<textarea name="details_note" rows="2" placeholder="Short introduction to the island..." style="width:100%;"><?php echo $edit_post ? esc_textarea( (string) get_post_meta( $edit_post->ID, '_guru_island_note', true ) ) : ''; ?></textarea>
+
+				<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+					<input type="text" name="best_time" placeholder="Best Time to Visit (e.g. December – May)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_best_time', true ) ) : ''; ?>" />
+					<input type="text" name="getting_there" placeholder="Getting There (e.g. Airports)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_getting_there', true ) ) : ''; ?>" />
+					<input type="text" name="language" placeholder="Language (e.g. English)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_language', true ) ) : ''; ?>" />
+					<input type="text" name="currency" placeholder="Currency (e.g. XCD)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_currency', true ) ) : ''; ?>" />
+				</div>
 
 				<div style="display:flex; gap:10px; align-items:center;">
 					<button type="submit" class="button button-primary"><?php echo $edit_post ? 'Update Island' : 'Add Island'; ?></button>
@@ -283,8 +407,12 @@ class Guru_Engine_Islands {
 		$name      = isset( $_POST['island_name'] ) ? sanitize_text_field( wp_unslash( $_POST['island_name'] ) ) : '';
 		$order     = isset( $_POST['menu_order'] ) ? absint( $_POST['menu_order'] ) : 0;
 		$image_url = isset( $_POST['image_url'] ) ? esc_url_raw( wp_unslash( $_POST['image_url'] ) ) : '';
-		$art_style = isset( $_POST['art_style'] ) ? sanitize_key( wp_unslash( $_POST['art_style'] ) ) : 'peaks';
-		$note      = isset( $_POST['details_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['details_note'] ) ) : '';
+		$art_style     = isset( $_POST['art_style'] ) ? sanitize_key( wp_unslash( $_POST['art_style'] ) ) : 'peaks';
+		$note          = isset( $_POST['details_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['details_note'] ) ) : '';
+		$best_time     = isset( $_POST['best_time'] ) ? sanitize_text_field( wp_unslash( $_POST['best_time'] ) ) : '';
+		$getting_there = isset( $_POST['getting_there'] ) ? sanitize_text_field( wp_unslash( $_POST['getting_there'] ) ) : '';
+		$language      = isset( $_POST['language'] ) ? sanitize_text_field( wp_unslash( $_POST['language'] ) ) : '';
+		$currency      = isset( $_POST['currency'] ) ? sanitize_text_field( wp_unslash( $_POST['currency'] ) ) : '';
 
 		if ( '' !== $name ) {
 			$postarr = array(
@@ -304,6 +432,10 @@ class Guru_Engine_Islands {
 				update_post_meta( $pid, '_guru_island_image', $image_url );
 				update_post_meta( $pid, '_guru_island_art', $art_style );
 				update_post_meta( $pid, '_guru_island_note', $note );
+				update_post_meta( $pid, '_guru_island_best_time', $best_time );
+				update_post_meta( $pid, '_guru_island_getting_there', $getting_there );
+				update_post_meta( $pid, '_guru_island_language', $language );
+				update_post_meta( $pid, '_guru_island_currency', $currency );
 			}
 		}
 
@@ -451,14 +583,28 @@ class Guru_Engine_Islands {
 			return $content;
 		}
 
-		$island_id = get_the_ID();
-		$title     = get_the_title( $island_id );
-		$note      = trim( (string) get_post_meta( $island_id, '_guru_island_note', true ) );
-		$img_url   = (string) get_post_meta( $island_id, '_guru_island_image', true );
-		$art       = (string) get_post_meta( $island_id, '_guru_island_art', true );
+		$island_id     = get_the_ID();
+		$title         = get_the_title( $island_id );
+		$note          = trim( (string) get_post_meta( $island_id, '_guru_island_note', true ) );
+		$best_time     = trim( (string) get_post_meta( $island_id, '_guru_island_best_time', true ) );
+		$getting_there = trim( (string) get_post_meta( $island_id, '_guru_island_getting_there', true ) );
+		$language      = trim( (string) get_post_meta( $island_id, '_guru_island_language', true ) );
+		$currency      = trim( (string) get_post_meta( $island_id, '_guru_island_currency', true ) );
+		$img_url       = (string) get_post_meta( $island_id, '_guru_island_image', true );
+		$art           = (string) get_post_meta( $island_id, '_guru_island_art', true );
 
-		if ( '' === $note ) {
-			$note = sprintf( 'Curated experiences, hand-selected venues, and local guides for %s are coming soon.', $title );
+		$facts = array();
+		if ( '' !== $best_time ) {
+			$facts[] = array( 'label' => 'BEST TIME TO VISIT', 'value' => $best_time );
+		}
+		if ( '' !== $getting_there ) {
+			$facts[] = array( 'label' => 'GETTING THERE', 'value' => $getting_there );
+		}
+		if ( '' !== $language ) {
+			$facts[] = array( 'label' => 'LANGUAGE', 'value' => $language );
+		}
+		if ( '' !== $currency ) {
+			$facts[] = array( 'label' => 'CURRENCY', 'value' => $currency );
 		}
 
 		ob_start();
@@ -486,13 +632,27 @@ class Guru_Engine_Islands {
 			</div>
 		</div>
 
-		<div class="guru-isl-detail-wrap">
-			<div class="guru-isl-detail-body" style="padding: 36px 0;">
-				<div class="guru-isl-coming-badge">COMING SOON</div>
-				<p class="guru-isl-detail-note"><?php echo esc_html( $note ); ?></p>
-				<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="guru-ed-btn-navy" style="width:auto; display:inline-block;">Back to Home</a>
+		<?php if ( '' !== $note || ! empty( $facts ) ) : ?>
+			<div class="guru-isl-intro-section">
+				<div class="guru-isl-intro-grid">
+					<div class="guru-isl-intro-col">
+						<?php if ( '' !== $note ) : ?>
+							<p class="guru-isl-intro-text"><?php echo esc_html( $note ); ?></p>
+						<?php endif; ?>
+					</div>
+					<?php if ( ! empty( $facts ) ) : ?>
+						<div class="guru-isl-facts-grid">
+							<?php foreach ( $facts as $fact ) : ?>
+								<div class="guru-isl-fact-item">
+									<div class="guru-isl-fact-label"><?php echo esc_html( $fact['label'] ); ?></div>
+									<div class="guru-isl-fact-val"><?php echo esc_html( $fact['value'] ); ?></div>
+								</div>
+							<?php endforeach; ?>
+						</div>
+					<?php endif; ?>
+				</div>
 			</div>
-		</div>
+		<?php endif; ?>
 		<?php
 		return ob_get_clean();
 	}
