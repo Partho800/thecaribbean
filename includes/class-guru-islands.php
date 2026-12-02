@@ -304,13 +304,18 @@ class Guru_Engine_Islands {
 
 		$edit_id   = isset( $_GET['edit_island'] ) ? absint( $_GET['edit_island'] ) : 0;
 		$edit_post = ( $edit_id > 0 && self::CPT_SLUG === get_post_type( $edit_id ) ) ? get_post( $edit_id ) : null;
+		$is_new    = isset( $_GET['view'] ) && 'new' === sanitize_key( wp_unslash( $_GET['view'] ) );
+		$show_form = ( $is_new || null !== $edit_post );
+		$list_url  = admin_url( 'admin.php?page=guru-engine-islands' );
+		$new_url   = add_query_arg( 'view', 'new', $list_url );
 		?>
 		<div class="wrap">
-			<h1>Explore by Island</h1>
-			<p>Use shortcode <code>[guru_explore_islands]</code> on any page to display the 4-card horizontal carousel.</p>
+			<?php if ( $show_form ) : ?>
+				<h1 class="wp-heading-inline"><?php echo $edit_post ? 'Edit Island: ' . esc_html( $edit_post->post_title ) : 'Add New Island'; ?></h1>
+				<a href="<?php echo esc_url( $list_url ); ?>" class="page-title-action">&larr; Back to Islands</a>
+				<hr class="wp-header-end" />
 
-			<h2><?php echo $edit_post ? 'Edit Island' : 'Add New Island'; ?></h2>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="background:#fff; border:1px solid #ccd0d4; padding:16px; max-width:760px; display:grid; gap:10px;">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="background:#fff; border:1px solid #ccd0d4; padding:16px; max-width:860px; display:grid; gap:10px; margin-top:16px;">
 				<input type="hidden" name="action" value="guru_save_island" />
 				<?php wp_nonce_field( 'guru_save_island' ); ?>
 				<?php if ( $edit_post ) : ?>
@@ -407,8 +412,13 @@ class Guru_Engine_Islands {
 					<?php endif; ?>
 				</div>
 			</form>
+			<?php else : ?>
+				<h1 class="wp-heading-inline">Explore by Island</h1>
+				<a href="<?php echo esc_url( $new_url ); ?>" class="page-title-action">Add New</a>
+				<hr class="wp-header-end" />
+				<p>Use shortcode <code>[guru_explore_islands]</code> on any page to display the 4-card horizontal carousel.</p>
 
-			<h2 style="margin-top:24px;">Active Islands (<?php echo count( $islands ); ?>)</h2>
+				<h2 style="margin-top:16px;">Active Islands (<?php echo count( $islands ); ?>)</h2>
 			<table class="widefat striped">
 				<thead>
 					<tr>
@@ -454,6 +464,7 @@ class Guru_Engine_Islands {
 					<?php endif; ?>
 				</tbody>
 			</table>
+			<?php endif; ?>
 		</div>
 		<script>
 		jQuery(function($) {
