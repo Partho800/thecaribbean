@@ -184,9 +184,7 @@ class Guru_Engine_Rewards {
 				</div>
 			<?php endif; ?>
 
-			<?php if ( empty( $rewards ) ) : ?>
-				<p style="color:#64748b;">Curated rewards will be added soon. Check back shortly!</p>
-			<?php else : ?>
+			<?php if ( ! empty( $rewards ) ) : ?>
 				<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:20px;">
 					<?php foreach ( $rewards as $r ) : ?>
 						<?php
@@ -239,6 +237,12 @@ class Guru_Engine_Rewards {
 					<?php endforeach; ?>
 				</div>
 			<?php endif; ?>
+
+			<?php
+			if ( $is_logged_in && $user_id > 0 && class_exists( 'Guru_Engine_Frontend' ) ) {
+				echo Guru_Engine_Frontend::render_invitation_link_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
+			?>
 
 			<?php
 			$activity_items = array();

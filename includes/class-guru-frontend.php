@@ -15,6 +15,8 @@ class Guru_Engine_Frontend {
 	 * Registers frontend hooks.
 	 */
 	public static function init() {
+		add_action( 'init', array( __CLASS__, 'capture_invite_code' ) );
+		add_action( 'user_register', array( __CLASS__, 'save_invited_by_on_register' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), PHP_INT_MAX );
 		add_action( 'template_redirect', array( __CLASS__, 'handle_verify_route' ), 1 );
 		add_action( 'wp_footer', array( __CLASS__, 'render_auth_side_image_script' ), 99 );
@@ -611,6 +613,8 @@ class Guru_Engine_Frontend {
 				</div>
 			</div>
 
+			<?php echo self::render_invitation_link_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+
 			<div class="guru-bc-activity-section">
 				<h3 class="guru-bc-activity-title">Activity</h3>
 				<div class="guru-bc-table-wrap">
@@ -643,6 +647,128 @@ class Guru_Engine_Frontend {
 				</div>
 			</div>
 		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Captures ?guru_invite=CODE into a 30-day cookie for attribution.
+	 */
+	public static function capture_invite_code() {
+		if ( ! empty( $_GET['guru_invite'] ) ) {
+			$code = sanitize_text_field( wp_unslash( $_GET['guru_invite'] ) );
+			if ( '' !== $code && ! headers_sent() ) {
+				setcookie( 'guru_invited_by', $code, time() + ( 30 * DAY_IN_SECONDS ), COOKIEPATH ?: '/', COOKIE_DOMAIN, is_ssl(), true );
+				$_COOKIE['guru_invited_by'] = $code;
+			}
+		}
+	}
+
+	/**
+	 * Saves the referring invitation code on newly registered users.
+	 *
+	 * @param int $user_id Newly registered user ID.
+	 */
+	public static function save_invited_by_on_register( $user_id ) {
+		if ( ! empty( $_COOKIE['guru_invited_by'] ) ) {
+			$code = sanitize_text_field( wp_unslash( $_COOKIE['guru_invited_by'] ) );
+			if ( '' !== $code ) {
+				update_user_meta( (int) $user_id, '_guru_invited_by', $code );
+			}
+		}
+	}
+
+	/**
+	 * Returns (and generates if missing) a user's unique invitation URL.
+	 *
+	 * @param int $user_id WordPress User ID.
+	 * @return string
+	 */
+	public static function get_user_invitation_url( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return '';
+		}
+		$code = (string) get_user_meta( $user_id, '_guru_invite_code', true );
+		if ( '' === $code ) {
+			$code = 'CGINV-' . strtoupper( wp_generate_password( 6, false, false ) );
+			update_user_meta( $user_id, '_guru_invite_code', $code );
+		}
+		$base_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/' );
+		if ( ! $base_url ) {
+			$base_url = home_url( '/' );
+		}
+		return add_query_arg( 'guru_invite', $code, $base_url );
+	}
+
+	/**
+	 * Renders the shared Invitation Link box for Blue Card & Rewards pages.
+	 *
+	 * @param int $user_id WordPress User ID.
+	 * @return string
+	 */
+	public static function render_invitation_link_section( $user_id ) {
+		$invite_url = self::get_user_invitation_url( $user_id );
+		if ( '' === $invite_url ) {
+			return '';
+		}
+		$uid_suffix = wp_unique_id( 'guru-invite-' );
+		ob_start();
+		?>
+		<div class="guru-invite-section" style="margin-top:40px; padding:24px 28px; border:1px solid #e2e8f0; background:#ffffff;">
+			<div style="font-size:11px; font-weight:600; letter-spacing:2px; color:#555555; text-transform:uppercase; margin-bottom:6px;">
+				Invitation Link
+			</div>
+			<p style="margin:0 0 14px; font-size:14px; color:#555555;">
+				Share your personal invitation link to invite friends to The Caribbean Guru.
+			</p>
+			<div style="display:flex; align-items:stretch; gap:10px; flex-wrap:wrap;">
+				<input
+					type="text"
+					id="<?php echo esc_attr( $uid_suffix ); ?>-input"
+					value="<?php echo esc_url( $invite_url ); ?>"
+					readonly
+					onclick="this.select();"
+					style="flex:1 1 280px; min-width:0; height:46px; padding:0 14px; border:1px solid #cbd5e1; background:#f8fafc; color:#1e293b; font-size:13px; border-radius:0;"
+				/>
+				<button
+					type="button"
+					class="guru-invite-copy-btn"
+					data-target="<?php echo esc_attr( $uid_suffix ); ?>-input"
+					style="height:46px; padding:0 24px; background:#171D5C; color:#ffffff; border:none; font-size:11px; font-weight:600; letter-spacing:2px; text-transform:uppercase; cursor:pointer; border-radius:0; white-space:nowrap;"
+				>
+					Copy Link
+				</button>
+			</div>
+		</div>
+		<script>
+		(function() {
+			if (window.__guruInviteCopyBound) return;
+			window.__guruInviteCopyBound = true;
+			document.addEventListener('click', function(e) {
+				var btn = e.target.closest('.guru-invite-copy-btn');
+				if (!btn) return;
+				var input = document.getElementById(btn.getAttribute('data-target'));
+				if (!input) return;
+				input.select();
+				input.setSelectionRange(0, 99999);
+				var done = function() {
+					var orig = btn.textContent;
+					btn.textContent = 'Copied!';
+					setTimeout(function() { btn.textContent = orig; }, 2000);
+				};
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(input.value).then(done, function() {
+						document.execCommand('copy');
+						done();
+					});
+				} else {
+					document.execCommand('copy');
+					done();
+				}
+			});
+		})();
+		</script>
 		<?php
 		return ob_get_clean();
 	}
