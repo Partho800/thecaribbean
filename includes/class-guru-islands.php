@@ -482,7 +482,6 @@ class Guru_Engine_Islands {
 				<div class="guru-isl-presented-box">
 					<span class="guru-isl-presented-label">PRESENTED BY</span>
 					<span class="guru-isl-presented-badge">THE CARIBBEAN GURU</span>
-					<span class="guru-isl-presented-tag">COMING SOON</span>
 				</div>
 			</div>
 		</div>
