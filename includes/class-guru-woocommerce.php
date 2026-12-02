@@ -39,6 +39,12 @@ class Guru_Engine_WooCommerce {
 		add_action( 'woocommerce_checkout_before_order_review', array( __CLASS__, 'render_navy_membership_summary' ), 5 );
 		add_action( 'woocommerce_review_order_before_submit', array( __CLASS__, 'render_checkout_terms_checkbox' ), 10 );
 		add_action( 'woocommerce_checkout_process', array( __CLASS__, 'validate_checkout_terms' ) );
+
+		add_action( 'wp_ajax_guru_apply_key_to_checkout', array( __CLASS__, 'ajax_apply_key_to_checkout' ) );
+		add_action( 'wp_ajax_guru_remove_applied_key', array( __CLASS__, 'ajax_remove_applied_key' ) );
+		add_action( 'woocommerce_cart_calculate_fees', array( __CLASS__, 'apply_key_to_cart_fees' ), 20 );
+		add_action( 'woocommerce_before_checkout_form', array( __CLASS__, 'render_checkout_applied_key_notice' ), 5 );
+		add_action( 'woocommerce_checkout_order_created', array( __CLASS__, 'consume_applied_key_on_order' ), 20 );
 	}
 
 	/**
@@ -635,6 +641,181 @@ class Guru_Engine_WooCommerce {
 	public static function validate_checkout_terms() {
 		if ( self::is_seeker_plus_checkout() && empty( $_POST['guru_checkout_terms'] ) ) {
 			wc_add_notice( 'Please agree to the terms of Seeker+ and the privacy policy.', 'error' );
+		}
+	}
+
+	/**
+	 * AJAX handler: applies a Seeker+ Key to the member's checkout session.
+	 */
+	public static function ajax_apply_key_to_checkout() {
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in first.' ), 401 );
+		}
+		check_ajax_referer( 'guru_apply_key_nonce', 'nonce' );
+
+		$user_id = get_current_user_id();
+		$status  = Guru_Engine_DB::get_member_status( $user_id );
+		if ( empty( $status['valid'] ) ) {
+			wp_send_json_error( array( 'message' => 'Seeker+ membership is required.' ), 403 );
+		}
+
+		$value_usd  = isset( $_POST['value_usd'] ) ? round( (float) $_POST['value_usd'], 2 ) : 0;
+		$scope      = isset( $_POST['scope'] ) ? sanitize_key( wp_unslash( $_POST['scope'] ) ) : 'global';
+		$index      = isset( $_POST['index'] ) ? absint( $_POST['index'] ) : 0;
+		$listing_id = isset( $_POST['listing_id'] ) ? absint( $_POST['listing_id'] ) : 0;
+
+		if ( $value_usd <= 0 ) {
+			wp_send_json_error( array( 'message' => 'Invalid Key value.' ), 400 );
+		}
+
+		$payload = array(
+			'value_usd'  => $value_usd,
+			'scope'      => $scope,
+			'index'      => $index,
+			'listing_id' => $listing_id,
+		);
+		update_user_meta( $user_id, '_guru_active_checkout_key', $payload );
+		if ( function_exists( 'WC' ) && WC()->session ) {
+			WC()->session->set( 'guru_applied_key', $payload );
+		}
+
+		wp_send_json_success(
+			array(
+				'message' => sprintf(
+					'Seeker+ Key Privilege (US$%s) applied — it will be deducted from your total at checkout.',
+					number_format( $value_usd, 0 )
+				),
+			)
+		);
+	}
+
+	/**
+	 * AJAX/GET handler: removes the active Key from checkout.
+	 */
+	public static function ajax_remove_applied_key() {
+		if ( is_user_logged_in() ) {
+			delete_user_meta( get_current_user_id(), '_guru_active_checkout_key' );
+		}
+		if ( function_exists( 'WC' ) && WC()->session ) {
+			WC()->session->set( 'guru_applied_key', null );
+		}
+		$redirect = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/' );
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Returns the currently applied Key for the logged-in Seeker+ member.
+	 *
+	 * @return array|null
+	 */
+	private static function get_applied_key() {
+		if ( ! is_user_logged_in() ) {
+			return null;
+		}
+		$user_id = get_current_user_id();
+		$status  = Guru_Engine_DB::get_member_status( $user_id );
+		if ( empty( $status['valid'] ) ) {
+			return null;
+		}
+		$key = null;
+		if ( function_exists( 'WC' ) && WC()->session ) {
+			$key = WC()->session->get( 'guru_applied_key' );
+		}
+		if ( ! is_array( $key ) || empty( $key['value_usd'] ) ) {
+			$key = get_user_meta( $user_id, '_guru_active_checkout_key', true );
+		}
+		if ( is_array( $key ) && ! empty( $key['value_usd'] ) && (float) $key['value_usd'] > 0 ) {
+			return $key;
+		}
+		return null;
+	}
+
+	/**
+	 * Deducts the applied Key value from WooCommerce totals using a smart non-discount label.
+	 *
+	 * @param WC_Cart $cart WooCommerce cart object.
+	 */
+	public static function apply_key_to_cart_fees( $cart ) {
+		if ( is_admin() && ! defined( 'DOING_AJAX' ) ) {
+			return;
+		}
+		if ( self::is_seeker_plus_checkout() ) {
+			return;
+		}
+		$key = self::get_applied_key();
+		if ( ! $key ) {
+			return;
+		}
+		$val       = (float) $key['value_usd'];
+		$subtotal  = (float) $cart->get_subtotal() + (float) $cart->get_shipping_total();
+		$deduction = min( $val, max( 0, $subtotal ) );
+		if ( $deduction <= 0 ) {
+			return;
+		}
+		$label = sprintf( 'Seeker+ Key Privilege (US$%s)', number_format( $val, 0 ) );
+		$cart->add_fee( $label, -$deduction, false );
+	}
+
+	/**
+	 * Displays a concise smart notice on Checkout when a Seeker+ Key Privilege is active.
+	 */
+	public static function render_checkout_applied_key_notice() {
+		if ( self::is_seeker_plus_checkout() ) {
+			return;
+		}
+		$key = self::get_applied_key();
+		if ( ! $key ) {
+			return;
+		}
+		$remove_url = add_query_arg( 'action', 'guru_remove_applied_key', admin_url( 'admin-ajax.php' ) );
+		?>
+		<div style="border:1px solid #171D5C; background:#f8fafc; color:#171D5C; padding:12px 16px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:13px;">
+			<span><strong>Seeker+ Key Privilege:</strong> US$<?php echo esc_html( number_format( (float) $key['value_usd'], 0 ) ); ?> applied to your order total.</span>
+			<a href="<?php echo esc_url( $remove_url ); ?>" style="color:#171D5C; text-decoration:underline; font-size:12px; font-weight:600;">Remove</a>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Decrements Key quantity and clears applied Key once a WooCommerce order is placed.
+	 *
+	 * @param WC_Order $order WooCommerce order.
+	 */
+	public static function consume_applied_key_on_order( $order ) {
+		if ( self::is_seeker_plus_checkout() ) {
+			return;
+		}
+		$key = self::get_applied_key();
+		if ( ! $key ) {
+			return;
+		}
+		$order->update_meta_data( '_guru_used_key_value', (float) $key['value_usd'] );
+		$order->save();
+
+		$scope      = isset( $key['scope'] ) ? $key['scope'] : 'global';
+		$index      = isset( $key['index'] ) ? (int) $key['index'] : 0;
+		$listing_id = isset( $key['listing_id'] ) ? (int) $key['listing_id'] : 0;
+
+		if ( 'global' === $scope ) {
+			$global_keys = get_option( 'guru_global_keys_tiers', array() );
+			if ( is_array( $global_keys ) && isset( $global_keys[ $index ]['qty'] ) ) {
+				$global_keys[ $index ]['qty'] = max( 0, (int) $global_keys[ $index ]['qty'] - 1 );
+				update_option( 'guru_global_keys_tiers', $global_keys );
+			}
+		} elseif ( 'listing' === $scope && $listing_id > 0 ) {
+			$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+			if ( is_array( $tiers ) && isset( $tiers[ $index ]['qty'] ) ) {
+				$tiers[ $index ]['qty'] = max( 0, (int) $tiers[ $index ]['qty'] - 1 );
+				update_post_meta( $listing_id, '_guru_keys_tiers', $tiers );
+			}
+		}
+
+		if ( is_user_logged_in() ) {
+			delete_user_meta( get_current_user_id(), '_guru_active_checkout_key' );
+		}
+		if ( function_exists( 'WC' ) && WC()->session ) {
+			WC()->session->set( 'guru_applied_key', null );
 		}
 	}
 }

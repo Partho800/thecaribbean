@@ -757,7 +757,7 @@ class Guru_Engine_Rewards {
 				),
 				array(
 					'value_usd'   => 15,
-					'qty'         => 0,
+					'qty'         => 6,
 					'description' => 'Short description of the Key',
 				),
 			);

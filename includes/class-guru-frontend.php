@@ -264,7 +264,17 @@ class Guru_Engine_Frontend {
 		if ( ! is_array( $global_keys ) ) {
 			$global_keys = array();
 		}
-		$display_keys = array_merge( $listing_keys, $global_keys );
+		$display_keys = array();
+		foreach ( array_values( $listing_keys ) as $idx => $kt ) {
+			$kt['_scope'] = 'listing';
+			$kt['_index'] = $idx;
+			$display_keys[] = $kt;
+		}
+		foreach ( array_values( $global_keys ) as $idx => $kt ) {
+			$kt['_scope'] = 'global';
+			$kt['_index'] = $idx;
+			$display_keys[] = $kt;
+		}
 		$has_voucher  = ! empty( $keys );
 		$has_partner  = ! empty( $offers['partner_privilege']['available'] );
 		$is_logged_in = is_user_logged_in();
@@ -305,7 +315,14 @@ class Guru_Engine_Frontend {
 								<?php if ( $depleted ) : ?>
 									<button type="button" class="guru-ed-btn-muted" disabled>Fully Redeemed</button>
 								<?php else : ?>
-									<button type="button" class="guru-ed-btn-navy guru-use-key-btn" data-key-value="<?php echo esc_attr( $val ); ?>">Use This Key</button>
+									<button
+										type="button"
+										class="guru-ed-btn-navy guru-use-key-btn"
+										data-key-value="<?php echo esc_attr( $val ); ?>"
+										data-key-scope="<?php echo esc_attr( isset( $tier['_scope'] ) ? $tier['_scope'] : 'global' ); ?>"
+										data-key-index="<?php echo (int) ( isset( $tier['_index'] ) ? $tier['_index'] : 0 ); ?>"
+										data-listing-id="<?php echo (int) $listing_id; ?>"
+									>Use This Key</button>
 								<?php endif; ?>
 							</div>
 						<?php endforeach; ?>
@@ -320,6 +337,56 @@ class Guru_Engine_Frontend {
 						</div>
 					<?php endif; ?>
 				</div>
+				<div id="guru-key-applied-banner" style="display:none; border:1px solid #171D5C; background:#f8fafc; color:#171D5C; padding:12px 16px; margin-bottom:20px; font-size:13px;"></div>
+				<script>
+				(function() {
+					var ajaxUrl = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+					var nonce   = <?php echo wp_json_encode( wp_create_nonce( 'guru_apply_key_nonce' ) ); ?>;
+					var banner  = document.getElementById('guru-key-applied-banner');
+					document.querySelectorAll('.guru-use-key-btn').forEach(function(btn) {
+						btn.addEventListener('click', function() {
+							var val = btn.getAttribute('data-key-value');
+							if (!val) return;
+							var origText = btn.textContent;
+							btn.disabled = true;
+							btn.textContent = 'Applying...';
+							var body = new URLSearchParams();
+							body.append('action', 'guru_apply_key_to_checkout');
+							body.append('nonce', nonce);
+							body.append('value_usd', val);
+							body.append('scope', btn.getAttribute('data-key-scope') || 'global');
+							body.append('index', btn.getAttribute('data-key-index') || '0');
+							body.append('listing_id', btn.getAttribute('data-listing-id') || '0');
+							fetch(ajaxUrl, {
+								method: 'POST',
+								credentials: 'same-origin',
+								headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+								body: body.toString()
+							})
+							.then(function(r) { return r.json(); })
+							.then(function(res) {
+								btn.disabled = false;
+								if (res && res.success) {
+									document.querySelectorAll('.guru-use-key-btn').forEach(function(b) {
+										b.textContent = 'Use This Key';
+									});
+									btn.textContent = 'Key Applied';
+									if (banner) {
+										banner.textContent = res.data && res.data.message ? res.data.message : 'Seeker+ Key Privilege applied for checkout.';
+										banner.style.display = 'block';
+									}
+								} else {
+									btn.textContent = origText;
+								}
+							})
+							.catch(function() {
+								btn.disabled = false;
+								btn.textContent = origText;
+							});
+						});
+					});
+				})();
+				</script>
 
 				<div class="guru-ed-navy-banner" style="padding:24px 30px; margin-bottom:20px;">
 					<div>
