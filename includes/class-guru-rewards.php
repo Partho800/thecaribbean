@@ -322,7 +322,7 @@ class Guru_Engine_Rewards {
 	 */
 	public static function register_admin_menu() {
 		add_submenu_page(
-			'guru-engine-payouts',
+			'guru-engine-subscribers',
 			'Rewards Store',
 			'Rewards Store',
 			'manage_options',

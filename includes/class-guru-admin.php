@@ -397,23 +397,14 @@ class Guru_Engine_Admin {
 			'Guru Engine',
 			'Guru Engine',
 			'manage_options',
-			'guru-engine-payouts',
-			array( __CLASS__, 'render_payouts_page' ),
+			'guru-engine-subscribers',
+			array( __CLASS__, 'render_subscribers_page' ),
 			'dashicons-tickets-alt',
 			30
 		);
 
 		add_submenu_page(
-			'guru-engine-payouts',
-			'Merchant Payouts',
-			'Merchant Payouts',
-			'manage_options',
-			'guru-engine-payouts',
-			array( __CLASS__, 'render_payouts_page' )
-		);
-
-		add_submenu_page(
-			'guru-engine-payouts',
+			'guru-engine-subscribers',
 			'Seeker + Subscribers',
 			'Seeker + Subscribers',
 			'manage_options',
@@ -422,16 +413,7 @@ class Guru_Engine_Admin {
 		);
 
 		add_submenu_page(
-			'guru-engine-payouts',
-			'Guru Partners',
-			'Guru Partners',
-			'manage_options',
-			'guru-engine-partners',
-			array( __CLASS__, 'render_partners_page' )
-		);
-
-		add_submenu_page(
-			'guru-engine-payouts',
+			'guru-engine-subscribers',
 			'Messages',
 			'Messages',
 			'manage_options',
@@ -440,7 +422,7 @@ class Guru_Engine_Admin {
 		);
 
 		add_submenu_page(
-			'guru-engine-payouts',
+			'guru-engine-subscribers',
 			'Auth Page Image',
 			'Auth Page Image',
 			'manage_options',
