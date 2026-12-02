@@ -319,17 +319,16 @@ class Guru_Engine_Frontend {
 							$card_key     = $t_scope . ':' . ( 'global' === $t_scope ? 0 : (int) $listing_id ) . ':' . $t_index;
 							$is_user_used = in_array( $card_key, $used_cards, true );
 							$depleted     = ( $qty <= 0 || $is_user_used );
-							$display_qty  = $is_user_used ? 0 : $qty;
 							?>
 							<div class="guru-ed-key-card <?php echo $depleted ? 'is-depleted' : ''; ?>">
 								<div>
 									<div class="guru-ed-key-top"><span>Key</span></div>
 									<div class="guru-ed-key-val">US$<?php echo esc_html( number_format( $val, 0 ) ); ?></div>
 									<div class="guru-ed-key-desc"><?php echo esc_html( $desc ); ?></div>
-									<div class="guru-ed-key-avail"><?php echo (int) $display_qty; ?> Available</div>
+									<div class="guru-ed-key-avail"><?php echo (int) $qty; ?> Available</div>
 								</div>
 								<?php if ( $depleted ) : ?>
-									<button type="button" class="guru-ed-btn-muted" disabled>Fully Redeemed</button>
+									<button type="button" class="guru-ed-btn-muted" disabled><?php echo $is_user_used ? 'Redeemed' : 'Fully Redeemed'; ?></button>
 								<?php else : ?>
 									<button
 										type="button"
@@ -387,11 +386,16 @@ class Guru_Engine_Frontend {
 									if (card) {
 										card.classList.add('is-depleted');
 										var availEl = card.querySelector('.guru-ed-key-avail');
-										if (availEl) availEl.textContent = '0 Available';
+										if (availEl) {
+											var curNum = parseInt(availEl.textContent, 10);
+											if (!isNaN(curNum)) {
+												availEl.textContent = Math.max(0, curNum - 1) + ' Available';
+											}
+										}
 									}
 									btn.disabled = true;
 									btn.className = 'guru-ed-btn-muted';
-									btn.textContent = 'Fully Redeemed';
+									btn.textContent = 'Redeemed';
 									if (banner) {
 										banner.textContent = res.data && res.data.message ? res.data.message : 'Seeker+ Key Privilege applied for checkout.';
 										banner.style.display = 'block';

@@ -668,6 +668,35 @@ class Guru_Engine_WooCommerce {
 			wp_send_json_error( array( 'message' => 'Invalid Key value.' ), 400 );
 		}
 
+		// Enforce 1 redemption per user per Key card and available qty > 0.
+		$card_key   = $scope . ':' . ( 'global' === $scope ? 0 : $listing_id ) . ':' . $index;
+		$used_cards = get_user_meta( $user_id, '_guru_used_key_cards', true );
+		if ( ! is_array( $used_cards ) ) {
+			$used_cards = array();
+		}
+		if ( in_array( $card_key, $used_cards, true ) ) {
+			wp_send_json_error( array( 'message' => 'You have already redeemed this Key.' ), 400 );
+		}
+
+		if ( 'global' === $scope ) {
+			$global_keys = get_option( 'guru_global_keys_tiers', array() );
+			if ( ! is_array( $global_keys ) || ! isset( $global_keys[ $index ] ) || (int) $global_keys[ $index ]['qty'] <= 0 ) {
+				wp_send_json_error( array( 'message' => 'This Key is fully redeemed.' ), 400 );
+			}
+			$global_keys[ $index ]['qty'] = (int) $global_keys[ $index ]['qty'] - 1;
+			update_option( 'guru_global_keys_tiers', $global_keys );
+		} elseif ( 'listing' === $scope && $listing_id > 0 ) {
+			$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+			if ( ! is_array( $tiers ) || ! isset( $tiers[ $index ] ) || (int) $tiers[ $index ]['qty'] <= 0 ) {
+				wp_send_json_error( array( 'message' => 'This Key is fully redeemed.' ), 400 );
+			}
+			$tiers[ $index ]['qty'] = (int) $tiers[ $index ]['qty'] - 1;
+			update_post_meta( $listing_id, '_guru_keys_tiers', $tiers );
+		}
+
+		$used_cards[] = $card_key;
+		update_user_meta( $user_id, '_guru_used_key_cards', $used_cards );
+
 		$payload = array(
 			'value_usd'  => $value_usd,
 			'scope'      => $scope,
@@ -677,31 +706,6 @@ class Guru_Engine_WooCommerce {
 		update_user_meta( $user_id, '_guru_active_checkout_key', $payload );
 		if ( function_exists( 'WC' ) && WC()->session ) {
 			WC()->session->set( 'guru_applied_key', $payload );
-		}
-
-		// Mark this Key card as redeemed for this member and decrement available qty.
-		$card_key   = $scope . ':' . ( 'global' === $scope ? 0 : $listing_id ) . ':' . $index;
-		$used_cards = get_user_meta( $user_id, '_guru_used_key_cards', true );
-		if ( ! is_array( $used_cards ) ) {
-			$used_cards = array();
-		}
-		if ( ! in_array( $card_key, $used_cards, true ) ) {
-			$used_cards[] = $card_key;
-			update_user_meta( $user_id, '_guru_used_key_cards', $used_cards );
-
-			if ( 'global' === $scope ) {
-				$global_keys = get_option( 'guru_global_keys_tiers', array() );
-				if ( is_array( $global_keys ) && isset( $global_keys[ $index ]['qty'] ) ) {
-					$global_keys[ $index ]['qty'] = max( 0, (int) $global_keys[ $index ]['qty'] - 1 );
-					update_option( 'guru_global_keys_tiers', $global_keys );
-				}
-			} elseif ( 'listing' === $scope && $listing_id > 0 ) {
-				$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
-				if ( is_array( $tiers ) && isset( $tiers[ $index ]['qty'] ) ) {
-					$tiers[ $index ]['qty'] = max( 0, (int) $tiers[ $index ]['qty'] - 1 );
-					update_post_meta( $listing_id, '_guru_keys_tiers', $tiers );
-				}
-			}
 		}
 
 		wp_send_json_success(
