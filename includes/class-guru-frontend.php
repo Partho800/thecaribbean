@@ -521,7 +521,9 @@ class Guru_Engine_Frontend {
 							<div>
 								<div class="guru-ed-key-top">
 									<span>Key</span>
-									<span>&#128274;</span>
+									<span aria-hidden="true" style="display:inline-flex;align-items:center;color:#64748b;">
+										<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="0" ry="0"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
 								</div>
 								<div class="guru-ed-key-val" style="color:#64748b;">US$&bull;&bull;</div>
 								<div class="guru-ed-key-desc">Curated Seeker+ member privilege</div>
