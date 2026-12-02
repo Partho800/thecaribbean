@@ -941,6 +941,58 @@ class Guru_Engine_Islands {
 			})();
 			</script>
 		<?php endif; ?>
+
+		<?php
+		$explore_url   = add_query_arg( 'search_keywords', $title, home_url( '/explore/' ) );
+		$concierge_url = home_url( '/concierge/' );
+		$more_cards    = array(
+			array(
+				'title' => 'Stay',
+				'sub'   => 'Curated places',
+				'url'   => add_query_arg( 'type', 'accommodation', $explore_url ),
+				'svg'   => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7v11M21 18v-5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v5M3 14h18M7 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>',
+			),
+			array(
+				'title' => 'Dine',
+				'sub'   => 'Curated places',
+				'url'   => add_query_arg( 'type', 'places', $explore_url ),
+				'svg'   => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M16 3v18M16 3c2.5 0 4 2 4 5s-1.5 5-4 5"/></svg>',
+			),
+			array(
+				'title' => 'Experiences',
+				'sub'   => 'Curated places',
+				'url'   => add_query_arg( 'type', 'events', $explore_url ),
+				'svg'   => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+			),
+			array(
+				'title' => 'Property',
+				'sub'   => 'Curated listings',
+				'url'   => add_query_arg( 'type', 'real-estate', $explore_url ),
+				'svg'   => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 10.5 12 3l9 7.5V21H3V10.5Z"/><path d="M9 21v-6h6v6"/></svg>',
+			),
+		);
+		?>
+		<div class="guru-isl-more-section">
+			<div class="guru-isl-fact-label">HAND-SELECTED</div>
+			<h2 class="guru-isl-events-title" style="margin-bottom:24px;">More in <?php echo esc_html( $title ); ?></h2>
+			<div class="guru-isl-more-grid">
+				<?php foreach ( $more_cards as $mc ) : ?>
+					<a href="<?php echo esc_url( $mc['url'] ); ?>" class="guru-isl-more-card">
+						<span class="guru-isl-more-icon" aria-hidden="true"><?php echo $mc['svg']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+						<span class="guru-isl-more-title"><?php echo esc_html( $mc['title'] ); ?></span>
+						<span class="guru-isl-more-sub"><?php echo esc_html( $mc['sub'] ); ?></span>
+					</a>
+				<?php endforeach; ?>
+			</div>
+		</div>
+
+		<div class="guru-isl-cta-banner">
+			<div class="guru-isl-cta-inner">
+				<div class="guru-isl-cta-eyebrow">BY INVITATION</div>
+				<h2 class="guru-isl-cta-title">Let a guru put your <?php echo esc_html( $title ); ?> trip together.</h2>
+				<a href="<?php echo esc_url( $concierge_url ); ?>" class="guru-isl-cta-btn">REQUEST AN INTRODUCTION</a>
+			</div>
+		</div>
 		<?php
 		return ob_get_clean();
 	}
