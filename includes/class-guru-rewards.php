@@ -239,6 +239,104 @@ class Guru_Engine_Rewards {
 					<?php endforeach; ?>
 				</div>
 			<?php endif; ?>
+
+			<?php
+			$activity_items = array();
+			if ( $is_logged_in && $user_id > 0 ) {
+				global $wpdb;
+				$redemptions_table = Guru_Engine_DB::table_name();
+				$rewards_table     = self::table_name();
+
+				// 1. Points earned / key usage from Guru Engine redemptions.
+				$earn_rows = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT listing_post_id, offer_type, points_awarded, created_at FROM {$redemptions_table} WHERE member_user_id = %d ORDER BY created_at DESC LIMIT 20",
+						$user_id
+					)
+				);
+				if ( ! empty( $earn_rows ) ) {
+					foreach ( $earn_rows as $row ) {
+						$venue_name = $row->listing_post_id ? get_the_title( (int) $row->listing_post_id ) : '';
+						if ( ! $venue_name ) {
+							$venue_name = 'Caribbean Guru';
+						}
+						if ( 'guru_funded_voucher' === $row->offer_type || 'partner_perk' === $row->offer_type ) {
+							$act_label = 'Key used';
+						} else {
+							$act_label = 'Purchase';
+						}
+						$pts_val          = (int) $row->points_awarded;
+						$activity_items[] = array(
+							'timestamp' => strtotime( $row->created_at ),
+							'date'      => date_i18n( 'd M Y', strtotime( $row->created_at ) ),
+							'venue'     => $venue_name,
+							'activity'  => $act_label,
+							'points'    => $pts_val > 0 ? '+' . $pts_val : '0',
+						);
+					}
+				}
+
+				// 2. Points spent on Rewards Store redemptions.
+				$reward_rows = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT reward_title, points_spent, status, created_at FROM {$rewards_table} WHERE user_id = %d ORDER BY created_at DESC LIMIT 20",
+						$user_id
+					)
+				);
+				if ( ! empty( $reward_rows ) ) {
+					foreach ( $reward_rows as $r_row ) {
+						$status_label     = ! empty( $r_row->status ) ? ucfirst( $r_row->status ) : 'Pending';
+						$activity_items[] = array(
+							'timestamp' => strtotime( $r_row->created_at ),
+							'date'      => date_i18n( 'd M Y', strtotime( $r_row->created_at ) ),
+							'venue'     => $r_row->reward_title ? $r_row->reward_title : 'Reward',
+							'activity'  => 'Reward redeemed (' . $status_label . ')',
+							'points'    => '-' . (int) $r_row->points_spent,
+						);
+					}
+				}
+
+				usort(
+					$activity_items,
+					function ( $a, $b ) {
+						return $b['timestamp'] <=> $a['timestamp'];
+					}
+				);
+				$activity_items = array_slice( $activity_items, 0, 20 );
+			}
+			?>
+
+			<div class="guru-bc-activity-section">
+				<h2 class="guru-bc-activity-title">Activity</h2>
+				<div class="guru-bc-table-wrap">
+					<table class="guru-bc-activity-table">
+						<thead>
+							<tr>
+								<th>DATE</th>
+								<th>VENUE</th>
+								<th>ACTIVITY</th>
+								<th class="is-right">POINTS</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php if ( ! empty( $activity_items ) ) : ?>
+								<?php foreach ( $activity_items as $item ) : ?>
+									<tr>
+										<td><?php echo esc_html( $item['date'] ); ?></td>
+										<td><?php echo esc_html( $item['venue'] ); ?></td>
+										<td><?php echo esc_html( $item['activity'] ); ?></td>
+										<td class="is-right"><?php echo esc_html( $item['points'] ); ?></td>
+									</tr>
+								<?php endforeach; ?>
+							<?php else : ?>
+								<tr>
+									<td colspan="4" style="color: #888888;">No activity found.</td>
+								</tr>
+							<?php endif; ?>
+						</tbody>
+					</table>
+				</div>
+			</div>
 		</div>
 		<?php
 		return ob_get_clean();
