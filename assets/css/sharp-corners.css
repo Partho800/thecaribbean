@@ -24,7 +24,12 @@ input[type="reset"],
 .lf-head-btn > a,
 .quick-view-button,
 .bookmark-button,
-.direct-message-btn {
+.direct-message-btn,
+.quick-listing-actions li a,
+.quick-listing-actions ul li a,
+li[id^="qa-"] > a,
+.listing-main-actions li a,
+.profile-cover-actions a {
 	border-radius: 0 !important;
 }
 
