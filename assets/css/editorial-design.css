@@ -66,7 +66,8 @@ body.home header.c27-main-header.header-scroll .header-button a.buttons.button-1
 	border-bottom: 1px solid #13266E !important;
 }
 
-/* Header right: hide user icon, cart icon, and "or Register" text — keep only "Sign in" */
+/* Header right: hide user icon, cart icon, header CTA button, and "or Register" text — keep only "Sign in" */
+header.c27-main-header .header-button,
 header.c27-main-header .user-area .user-area-icon,
 header.c27-main-header .view-cart-contents,
 header.c27-main-header .user-area.signin-area > span,

@@ -161,7 +161,6 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-admin.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-rest.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-woocommerce.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-frontend.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-invitations.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-rewards.php';
 
 Guru_Engine_DB::init();
@@ -170,7 +169,6 @@ Guru_Engine_Admin::init();
 Guru_Engine_REST::init();
 Guru_Engine_WooCommerce::init();
 Guru_Engine_Frontend::init();
-Guru_Engine_Invitations::init();
 Guru_Engine_Rewards::init();
 
 register_activation_hook( __FILE__, function () {
