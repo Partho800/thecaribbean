@@ -463,22 +463,35 @@ class Guru_Engine_Islands {
 
 		ob_start();
 		?>
+		<div class="guru-isl-hero">
+			<?php if ( $img_url ) : ?>
+				<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $title ); ?>" class="guru-isl-hero-bg" />
+			<?php else : ?>
+				<?php echo str_replace( 'class="guru-isl-svg"', 'class="guru-isl-hero-bg guru-isl-svg"', self::get_default_svg( $art ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<?php endif; ?>
+			<div class="guru-isl-hero-overlay" aria-hidden="true"></div>
+			<div class="guru-isl-hero-inner">
+				<nav class="guru-isl-breadcrumb" aria-label="Breadcrumb">
+					<a href="<?php echo esc_url( home_url( '/' ) ); ?>">HOME</a>
+					<span>/</span>
+					<a href="<?php echo esc_url( home_url( '/' ) ); ?>">ISLANDS</a>
+					<span>/</span>
+					<span><?php echo esc_html( strtoupper( $title ) ); ?></span>
+				</nav>
+				<h1 class="guru-isl-hero-title"><?php echo esc_html( $title ); ?></h1>
+				<div class="guru-isl-presented-box">
+					<span class="guru-isl-presented-label">PRESENTED BY</span>
+					<span class="guru-isl-presented-badge">THE CARIBBEAN GURU</span>
+					<span class="guru-isl-presented-tag">COMING SOON</span>
+				</div>
+			</div>
+		</div>
+
 		<div class="guru-isl-detail-wrap">
-			<div class="guru-isl-detail-card">
-				<div class="guru-isl-detail-media">
-					<?php if ( $img_url ) : ?>
-						<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $title ); ?>" class="guru-isl-img" />
-					<?php else : ?>
-						<?php echo self::get_default_svg( $art ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-					<?php endif; ?>
-				</div>
-				<div class="guru-isl-detail-body">
-					<div class="guru-isl-eyebrow" style="text-align:left;">EXPLORE BY ISLAND</div>
-					<h1 class="guru-isl-detail-title"><?php echo esc_html( $title ); ?></h1>
-					<div class="guru-isl-coming-badge">COMING SOON</div>
-					<p class="guru-isl-detail-note"><?php echo esc_html( $note ); ?></p>
-					<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="guru-ed-btn-navy" style="width:auto; display:inline-block;">Back to Home</a>
-				</div>
+			<div class="guru-isl-detail-body" style="padding: 36px 0;">
+				<div class="guru-isl-coming-badge">COMING SOON</div>
+				<p class="guru-isl-detail-note"><?php echo esc_html( $note ); ?></p>
+				<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="guru-ed-btn-navy" style="width:auto; display:inline-block;">Back to Home</a>
 			</div>
 		</div>
 		<?php
