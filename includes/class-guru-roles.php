@@ -444,7 +444,7 @@ class Guru_Engine_Roles {
 								<td><strong><?php echo esc_html( $v->post_title ); ?></strong></td>
 								<td><?php echo $offers['guru_voucher']['available'] ? '$' . esc_html( number_format( $offers['guru_voucher']['value_usd'], 2 ) ) : '—'; ?></td>
 								<td><?php echo $offers['partner_privilege']['available'] ? esc_html( $offers['partner_privilege']['description'] ) : '—'; ?></td>
-								<td><a href="<?php echo esc_url( get_permalink( $v->ID ) . '#coupon' ); ?>">View Keys</a></td>
+								<td><a href="<?php echo esc_url( get_permalink( $v->ID ) . '#key' ); ?>">View Keys</a></td>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>

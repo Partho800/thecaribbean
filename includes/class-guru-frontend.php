@@ -58,8 +58,13 @@ class Guru_Engine_Frontend {
 			return $options;
 		}
 
-		foreach ( $options['menu_items'] as $item ) {
+		foreach ( $options['menu_items'] as $idx => $item ) {
 			if ( isset( $item['slug'] ) && 'coupon' === $item['slug'] ) {
+				$options['menu_items'][ $idx ]['slug']  = 'key';
+				$options['menu_items'][ $idx ]['label'] = 'Keys';
+				return $options;
+			}
+			if ( isset( $item['slug'] ) && 'key' === $item['slug'] ) {
 				return $options;
 			}
 		}
@@ -67,7 +72,7 @@ class Guru_Engine_Frontend {
 		$coupon_tab = array(
 			'page'     => 'custom',
 			'label'    => 'Keys',
-			'slug'     => 'coupon',
+			'slug'     => 'key',
 			'template' => 'full-width',
 			'layout'   => array(
 				array(
