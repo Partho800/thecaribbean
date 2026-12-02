@@ -653,14 +653,21 @@ body.woocommerce-account .sign-in-wrapper {
 	}
 }
 
-.sign-in-wrapper .login-container,
+.sign-in-wrapper .login-container {
+	background: #ffffff !important;
+	box-shadow: none !important;
+	border: none !important;
+	width: 100% !important;
+	max-width: 100% !important;
+}
+
 .sign-in-wrapper .login-content,
 .sign-in-wrapper .sign-in-box {
 	background: #ffffff !important;
 	box-shadow: none !important;
 	border: none !important;
 	width: 100% !important;
-	max-width: 740px !important;
+	max-width: 520px !important;
 	margin-left: auto !important;
 	margin-right: auto !important;
 }
