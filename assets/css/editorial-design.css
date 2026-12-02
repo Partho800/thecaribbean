@@ -1206,8 +1206,17 @@ body.guru-seeker-plus-checkout #payment #place_order {
 /* Island Details Full-Bleed Hero */
 .single-guru_island .page-head,
 .single-guru_island .entry-header,
-.single-guru_island .entry-title {
+.single-guru_island .entry-title,
+.single-guru_island .row.blog-title {
 	display: none !important;
+}
+
+.single-guru_island .blogpost-section,
+.single-guru_island .section-body,
+.single-guru_island .section-body > div,
+.single-guru_island .post-content {
+	padding-top: 0 !important;
+	margin-top: 0 !important;
 }
 
 .guru-isl-hero {
