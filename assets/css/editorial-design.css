@@ -1379,3 +1379,218 @@ body.guru-seeker-plus-checkout #payment #place_order {
 		gap: 20px;
 	}
 }
+
+/* Island Details — Events & Gallery Carousel Section */
+.guru-isl-events-section {
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 56px 24px 64px;
+}
+
+.guru-isl-events-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 16px;
+	margin-bottom: 18px;
+}
+
+.guru-isl-events-title {
+	font-size: 32px;
+	font-weight: 400;
+	color: #0f172a;
+	margin: 4px 0 0;
+}
+
+.guru-isl-fullcal-link {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	color: #0f172a !important;
+	text-decoration: underline !important;
+	text-underline-offset: 4px;
+}
+
+.guru-isl-months-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 18px;
+	margin-bottom: 24px;
+}
+
+.guru-isl-month-btn {
+	background: transparent !important;
+	border: none !important;
+	border-bottom: 2px solid transparent !important;
+	padding: 4px 0 !important;
+	font-size: 11px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.14em !important;
+	color: #64748b !important;
+	cursor: pointer;
+	border-radius: 0 !important;
+}
+
+.guru-isl-month-btn.is-active {
+	color: #141B4A !important;
+	border-bottom-color: #141B4A !important;
+}
+
+.guru-isl-events-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 48px;
+	align-items: start;
+}
+
+@media (max-width: 767px) {
+	.guru-isl-events-grid {
+		grid-template-columns: 1fr;
+		gap: 32px;
+	}
+}
+
+.guru-isl-gal-carousel {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 10;
+	overflow: hidden;
+	background: #eaecef;
+	margin-bottom: 16px;
+}
+
+.guru-isl-gal-track {
+	display: flex;
+	width: 100%;
+	height: 100%;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
+}
+
+.guru-isl-gal-track::-webkit-scrollbar {
+	display: none;
+}
+
+.guru-isl-gal-slide {
+	position: relative;
+	flex: 0 0 100%;
+	width: 100%;
+	height: 100%;
+	scroll-snap-align: start;
+}
+
+.guru-isl-gal-slide img,
+.guru-isl-gal-slide svg {
+	width: 100% !important;
+	height: 100% !important;
+	object-fit: cover !important;
+	display: block;
+}
+
+.guru-isl-gal-arrow {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 3;
+	width: 34px;
+	height: 34px;
+	background: rgba(20, 27, 74, 0.78) !important;
+	color: #ffffff !important;
+	border: none !important;
+	font-size: 20px;
+	line-height: 1;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 0 !important;
+}
+
+.guru-isl-gal-arrow.is-prev { left: 10px; }
+.guru-isl-gal-arrow.is-next { right: 10px; }
+
+.guru-isl-flagship-meta {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: #64748b;
+	margin-bottom: 6px;
+}
+
+.guru-isl-flagship-title {
+	font-size: 20px;
+	font-weight: 400;
+	color: #0f172a;
+	margin: 0 0 14px;
+}
+
+.guru-isl-tickets-btn {
+	display: inline-block;
+	border: 1px solid #cbd5e1;
+	padding: 10px 22px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	color: #0f172a !important;
+	text-decoration: none !important;
+}
+
+.guru-isl-ev-list {
+	display: flex;
+	flex-direction: column;
+}
+
+.guru-isl-ev-row {
+	display: grid;
+	grid-template-columns: 52px 1fr auto;
+	gap: 16px;
+	align-items: center;
+	padding: 18px 0;
+	border-bottom: 1px solid #e2e8f0;
+}
+
+.guru-isl-ev-row:first-child {
+	padding-top: 0;
+}
+
+.guru-isl-ev-date {
+	display: flex;
+	flex-direction: column;
+	line-height: 1.1;
+}
+
+.guru-isl-ev-day {
+	font-size: 24px;
+	font-weight: 400;
+	color: #0f172a;
+}
+
+.guru-isl-ev-mon {
+	font-size: 9px;
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	color: #64748b;
+	margin-top: 3px;
+}
+
+.guru-isl-ev-name {
+	font-size: 15px;
+	font-weight: 500;
+	color: #0f172a;
+}
+
+.guru-isl-ev-venue {
+	font-size: 12px;
+	color: #64748b;
+	margin-top: 2px;
+}
+
+.guru-isl-ev-ticket-link {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	color: #0f172a !important;
+	text-decoration: none !important;
+}
