@@ -303,19 +303,30 @@ class Guru_Engine_Frontend {
 
 				<div class="guru-ed-keys-grid <?php echo count( $display_keys ) > 3 ? 'is-scrollable' : ''; ?>" style="margin-top:20px;">
 					<?php if ( ! empty( $display_keys ) ) : ?>
+						<?php
+						$used_cards = get_user_meta( $user_id, '_guru_used_key_cards', true );
+						if ( ! is_array( $used_cards ) ) {
+							$used_cards = array();
+						}
+						?>
 						<?php foreach ( $display_keys as $tier ) : ?>
 							<?php
-							$val      = isset( $tier['value_usd'] ) ? (float) $tier['value_usd'] : 0;
-							$qty      = isset( $tier['qty'] ) ? (int) $tier['qty'] : 0;
-							$desc     = ! empty( $tier['description'] ) ? (string) $tier['description'] : 'Short description of the Key';
-							$depleted = ( $qty <= 0 );
+							$val          = isset( $tier['value_usd'] ) ? (float) $tier['value_usd'] : 0;
+							$qty          = isset( $tier['qty'] ) ? (int) $tier['qty'] : 0;
+							$desc         = ! empty( $tier['description'] ) ? (string) $tier['description'] : 'Short description of the Key';
+							$t_scope      = isset( $tier['_scope'] ) ? $tier['_scope'] : 'global';
+							$t_index      = isset( $tier['_index'] ) ? (int) $tier['_index'] : 0;
+							$card_key     = $t_scope . ':' . ( 'global' === $t_scope ? 0 : (int) $listing_id ) . ':' . $t_index;
+							$is_user_used = in_array( $card_key, $used_cards, true );
+							$depleted     = ( $qty <= 0 || $is_user_used );
+							$display_qty  = $is_user_used ? 0 : $qty;
 							?>
 							<div class="guru-ed-key-card <?php echo $depleted ? 'is-depleted' : ''; ?>">
 								<div>
 									<div class="guru-ed-key-top"><span>Key</span></div>
 									<div class="guru-ed-key-val">US$<?php echo esc_html( number_format( $val, 0 ) ); ?></div>
 									<div class="guru-ed-key-desc"><?php echo esc_html( $desc ); ?></div>
-									<div class="guru-ed-key-avail"><?php echo (int) $qty; ?> Available</div>
+									<div class="guru-ed-key-avail"><?php echo (int) $display_qty; ?> Available</div>
 								</div>
 								<?php if ( $depleted ) : ?>
 									<button type="button" class="guru-ed-btn-muted" disabled>Fully Redeemed</button>
@@ -372,10 +383,15 @@ class Guru_Engine_Frontend {
 							.then(function(res) {
 								btn.disabled = false;
 								if (res && res.success) {
-									document.querySelectorAll('.guru-use-key-btn').forEach(function(b) {
-										b.textContent = 'Use This Key';
-									});
-									btn.textContent = 'Key Applied';
+									var card = btn.closest('.guru-ed-key-card');
+									if (card) {
+										card.classList.add('is-depleted');
+										var availEl = card.querySelector('.guru-ed-key-avail');
+										if (availEl) availEl.textContent = '0 Available';
+									}
+									btn.disabled = true;
+									btn.className = 'guru-ed-btn-muted';
+									btn.textContent = 'Fully Redeemed';
 									if (banner) {
 										banner.textContent = res.data && res.data.message ? res.data.message : 'Seeker+ Key Privilege applied for checkout.';
 										banner.style.display = 'block';

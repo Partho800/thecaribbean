@@ -679,6 +679,31 @@ class Guru_Engine_WooCommerce {
 			WC()->session->set( 'guru_applied_key', $payload );
 		}
 
+		// Mark this Key card as redeemed for this member and decrement available qty.
+		$card_key   = $scope . ':' . ( 'global' === $scope ? 0 : $listing_id ) . ':' . $index;
+		$used_cards = get_user_meta( $user_id, '_guru_used_key_cards', true );
+		if ( ! is_array( $used_cards ) ) {
+			$used_cards = array();
+		}
+		if ( ! in_array( $card_key, $used_cards, true ) ) {
+			$used_cards[] = $card_key;
+			update_user_meta( $user_id, '_guru_used_key_cards', $used_cards );
+
+			if ( 'global' === $scope ) {
+				$global_keys = get_option( 'guru_global_keys_tiers', array() );
+				if ( is_array( $global_keys ) && isset( $global_keys[ $index ]['qty'] ) ) {
+					$global_keys[ $index ]['qty'] = max( 0, (int) $global_keys[ $index ]['qty'] - 1 );
+					update_option( 'guru_global_keys_tiers', $global_keys );
+				}
+			} elseif ( 'listing' === $scope && $listing_id > 0 ) {
+				$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+				if ( is_array( $tiers ) && isset( $tiers[ $index ]['qty'] ) ) {
+					$tiers[ $index ]['qty'] = max( 0, (int) $tiers[ $index ]['qty'] - 1 );
+					update_post_meta( $listing_id, '_guru_keys_tiers', $tiers );
+				}
+			}
+		}
+
 		wp_send_json_success(
 			array(
 				'message' => sprintf(
@@ -694,7 +719,33 @@ class Guru_Engine_WooCommerce {
 	 */
 	public static function ajax_remove_applied_key() {
 		if ( is_user_logged_in() ) {
-			delete_user_meta( get_current_user_id(), '_guru_active_checkout_key' );
+			$user_id = get_current_user_id();
+			$key     = get_user_meta( $user_id, '_guru_active_checkout_key', true );
+			if ( is_array( $key ) && isset( $key['scope'], $key['index'] ) ) {
+				$scope      = $key['scope'];
+				$index      = (int) $key['index'];
+				$listing_id = isset( $key['listing_id'] ) ? (int) $key['listing_id'] : 0;
+				$card_key   = $scope . ':' . ( 'global' === $scope ? 0 : $listing_id ) . ':' . $index;
+				$used_cards = get_user_meta( $user_id, '_guru_used_key_cards', true );
+				if ( is_array( $used_cards ) && in_array( $card_key, $used_cards, true ) ) {
+					$used_cards = array_values( array_diff( $used_cards, array( $card_key ) ) );
+					update_user_meta( $user_id, '_guru_used_key_cards', $used_cards );
+					if ( 'global' === $scope ) {
+						$global_keys = get_option( 'guru_global_keys_tiers', array() );
+						if ( is_array( $global_keys ) && isset( $global_keys[ $index ]['qty'] ) ) {
+							$global_keys[ $index ]['qty'] = (int) $global_keys[ $index ]['qty'] + 1;
+							update_option( 'guru_global_keys_tiers', $global_keys );
+						}
+					} elseif ( 'listing' === $scope && $listing_id > 0 ) {
+						$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+						if ( is_array( $tiers ) && isset( $tiers[ $index ]['qty'] ) ) {
+							$tiers[ $index ]['qty'] = (int) $tiers[ $index ]['qty'] + 1;
+							update_post_meta( $listing_id, '_guru_keys_tiers', $tiers );
+						}
+					}
+				}
+			}
+			delete_user_meta( $user_id, '_guru_active_checkout_key' );
 		}
 		if ( function_exists( 'WC' ) && WC()->session ) {
 			WC()->session->set( 'guru_applied_key', null );
@@ -792,24 +843,6 @@ class Guru_Engine_WooCommerce {
 		}
 		$order->update_meta_data( '_guru_used_key_value', (float) $key['value_usd'] );
 		$order->save();
-
-		$scope      = isset( $key['scope'] ) ? $key['scope'] : 'global';
-		$index      = isset( $key['index'] ) ? (int) $key['index'] : 0;
-		$listing_id = isset( $key['listing_id'] ) ? (int) $key['listing_id'] : 0;
-
-		if ( 'global' === $scope ) {
-			$global_keys = get_option( 'guru_global_keys_tiers', array() );
-			if ( is_array( $global_keys ) && isset( $global_keys[ $index ]['qty'] ) ) {
-				$global_keys[ $index ]['qty'] = max( 0, (int) $global_keys[ $index ]['qty'] - 1 );
-				update_option( 'guru_global_keys_tiers', $global_keys );
-			}
-		} elseif ( 'listing' === $scope && $listing_id > 0 ) {
-			$tiers = get_post_meta( $listing_id, '_guru_keys_tiers', true );
-			if ( is_array( $tiers ) && isset( $tiers[ $index ]['qty'] ) ) {
-				$tiers[ $index ]['qty'] = max( 0, (int) $tiers[ $index ]['qty'] - 1 );
-				update_post_meta( $listing_id, '_guru_keys_tiers', $tiers );
-			}
-		}
 
 		if ( is_user_logged_in() ) {
 			delete_user_meta( get_current_user_id(), '_guru_active_checkout_key' );
