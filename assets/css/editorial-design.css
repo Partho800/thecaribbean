@@ -613,7 +613,15 @@ body.woocommerce-account .sign-in-wrapper {
 	background: #ffffff !important;
 }
 
-.sign-in-wrapper .login-container {
+.sign-in-wrapper::before,
+.sign-in-wrapper::after {
+	display: none !important;
+	content: none !important;
+}
+
+.sign-in-wrapper > .login-container {
+	grid-column: 1 !important;
+	grid-row: 1 !important;
 	display: flex !important;
 	flex-direction: column !important;
 	justify-content: center !important;
@@ -621,13 +629,16 @@ body.woocommerce-account .sign-in-wrapper {
 	margin: 0 auto !important;
 }
 
-.guru-auth-side-image {
-	width: 100%;
-	height: 100%;
-	min-height: calc(100vh - 80px);
-	background-size: cover;
-	background-position: center;
-	background-repeat: no-repeat;
+.sign-in-wrapper > .guru-auth-side-image {
+	grid-column: 2 !important;
+	grid-row: 1 !important;
+	display: block !important;
+	width: 100% !important;
+	height: 100% !important;
+	min-height: calc(100vh - 80px) !important;
+	background-size: cover !important;
+	background-position: center !important;
+	background-repeat: no-repeat !important;
 }
 
 @media (max-width: 991px) {
