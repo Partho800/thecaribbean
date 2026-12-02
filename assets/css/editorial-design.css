@@ -66,12 +66,9 @@ body.home header.c27-main-header.header-scroll .header-button a.buttons.button-1
 	border-bottom: 1px solid #13266E !important;
 }
 
-/* Header right: hide user icon, cart icon, header CTA button, and "or Register" text — keep only "Sign in" */
+/* Header right: hide cart icon and header CTA button; keep user icon + "Sign in or Register" */
 header.c27-main-header .header-button,
-header.c27-main-header .user-area .user-area-icon,
-header.c27-main-header .view-cart-contents,
-header.c27-main-header .user-area.signin-area > span,
-header.c27-main-header .user-area.signin-area > a[href*="?register"] {
+header.c27-main-header .view-cart-contents {
 	display: none !important;
 }
 
