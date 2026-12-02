@@ -322,27 +322,16 @@ class Guru_Engine_Islands {
 					<input type="hidden" name="island_id" value="<?php echo (int) $edit_post->ID; ?>" />
 				<?php endif; ?>
 
-				<div style="display:grid; grid-template-columns:2fr 1fr; gap:10px;">
-					<input type="text" name="island_name" required placeholder="Island Name (e.g. Saint Lucia)" value="<?php echo $edit_post ? esc_attr( $edit_post->post_title ) : ''; ?>" />
-					<input type="number" name="menu_order" min="0" placeholder="Order (e.g. 1)" value="<?php echo $edit_post ? (int) $edit_post->menu_order : ( count( $islands ) + 1 ); ?>" />
-				</div>
+				<input type="text" name="island_name" required placeholder="Island Name (e.g. Saint Lucia)" value="<?php echo $edit_post ? esc_attr( $edit_post->post_title ) : ''; ?>" style="width:100%;" />
 
 				<?php $edit_img = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_image', true ) : ''; ?>
-				<div style="display:flex; gap:8px; align-items:center;">
-					<input type="url" id="guru_island_image_url" name="image_url" placeholder="Card Image URL (or choose from WordPress Media Library)" value="<?php echo esc_attr( $edit_img ); ?>" style="flex:1;" />
-					<button type="button" id="guru_island_media_btn" class="button">Select Image</button>
+				<div style="display:flex; gap:10px; align-items:center;">
+					<input type="hidden" id="guru_island_image_url" name="image_url" value="<?php echo esc_attr( $edit_img ); ?>" />
+					<button type="button" id="guru_island_media_btn" class="button">Select Card Image</button>
+					<div id="guru_island_image_preview" style="<?php echo $edit_img ? '' : 'display:none;'; ?>">
+						<img src="<?php echo esc_url( $edit_img ); ?>" alt="" style="max-width:90px; height:auto; border:1px solid #ccd0d4; display:block;" />
+					</div>
 				</div>
-				<div id="guru_island_image_preview" style="<?php echo $edit_img ? '' : 'display:none;'; ?>">
-					<img src="<?php echo esc_url( $edit_img ); ?>" alt="" style="max-width:100px; height:auto; border:1px solid #ccd0d4;" />
-				</div>
-
-				<?php $cur_art = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_art', true ) : 'peaks'; ?>
-				<select name="art_style" style="width:100%; max-width:100%;">
-					<option value="peaks" <?php selected( $cur_art, 'peaks' ); ?>>Default Illustration: Twin Peaks</option>
-					<option value="pier" <?php selected( $cur_art, 'pier' ); ?>>Default Illustration: Palm &amp; Pier</option>
-					<option value="sail" <?php selected( $cur_art, 'sail' ); ?>>Default Illustration: Sailboat</option>
-					<option value="sunset" <?php selected( $cur_art, 'sunset' ); ?>>Default Illustration: Horizon Sunset</option>
-				</select>
 
 				<textarea name="details_note" rows="2" placeholder="Short introduction to the island..." style="width:100%;"><?php echo $edit_post ? esc_textarea( (string) get_post_meta( $edit_post->ID, '_guru_island_note', true ) ) : ''; ?></textarea>
 
