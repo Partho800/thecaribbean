@@ -821,8 +821,18 @@ class Guru_Engine_Islands {
 				$pres_logo = (string) wp_get_attachment_image_url( $custom_logo_id, 'full' );
 			}
 		}
+		if ( '' === $pres_logo && function_exists( 'c27' ) ) {
+			$site_logo = c27()->get_setting( 'general_site_logo' );
+			if ( is_array( $site_logo ) && ! empty( $site_logo['id'] ) ) {
+				$pres_logo = (string) wp_get_attachment_image_url( (int) $site_logo['id'], 'full' );
+			} elseif ( is_numeric( $site_logo ) && (int) $site_logo > 0 ) {
+				$pres_logo = (string) wp_get_attachment_image_url( (int) $site_logo, 'full' );
+			} elseif ( is_string( $site_logo ) && '' !== $site_logo ) {
+				$pres_logo = $site_logo;
+			}
+		}
 		if ( '' === $pres_logo ) {
-			$header_logo = get_option( 'options_header_logo' );
+			$header_logo = get_option( 'options_general_site_logo' ) ?: get_option( 'options_header_logo' );
 			if ( is_numeric( $header_logo ) && (int) $header_logo > 0 ) {
 				$pres_logo = (string) wp_get_attachment_image_url( (int) $header_logo, 'full' );
 			} elseif ( is_string( $header_logo ) && '' !== $header_logo ) {
