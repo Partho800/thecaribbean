@@ -1466,7 +1466,7 @@ body.guru-seeker-plus-checkout #payment #place_order {
 .guru-isl-events-grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 48px;
+	gap: 64px;
 	align-items: start;
 }
 
@@ -1567,15 +1567,16 @@ body.guru-seeker-plus-checkout #payment #place_order {
 .guru-isl-ev-list {
 	display: flex;
 	flex-direction: column;
+	gap: 26px;
 }
 
 .guru-isl-ev-row {
 	display: grid;
-	grid-template-columns: 52px 1fr auto;
-	gap: 16px;
+	grid-template-columns: 72px 1fr auto;
+	gap: 24px;
 	align-items: center;
-	padding: 18px 0;
-	border-bottom: 1px solid #e2e8f0;
+	padding: 8px 0;
+	border-bottom: none;
 }
 
 .guru-isl-ev-row:first-child {
@@ -1585,33 +1586,34 @@ body.guru-seeker-plus-checkout #payment #place_order {
 .guru-isl-ev-date {
 	display: flex;
 	flex-direction: column;
-	line-height: 1.1;
+	line-height: 1;
 }
 
 .guru-isl-ev-day {
-	font-size: 24px;
+	font-size: 36px;
+	font-weight: 400;
+	color: #0f172a;
+	line-height: 1;
+}
+
+.guru-isl-ev-mon {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	color: #64748b;
+	margin-top: 6px;
+}
+
+.guru-isl-ev-name {
+	font-size: 18px;
 	font-weight: 400;
 	color: #0f172a;
 }
 
-.guru-isl-ev-mon {
-	font-size: 9px;
-	font-weight: 600;
-	letter-spacing: 0.14em;
-	color: #64748b;
-	margin-top: 3px;
-}
-
-.guru-isl-ev-name {
-	font-size: 15px;
-	font-weight: 500;
-	color: #0f172a;
-}
-
 .guru-isl-ev-venue {
-	font-size: 12px;
+	font-size: 13px;
 	color: #64748b;
-	margin-top: 2px;
+	margin-top: 4px;
 }
 
 .guru-isl-ev-ticket-link {
