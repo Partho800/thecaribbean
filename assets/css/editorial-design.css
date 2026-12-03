@@ -1363,10 +1363,10 @@ body.guru-seeker-plus-checkout #payment #place_order {
 }
 
 .guru-isl-intro-text {
-	font-size: 22px;
-	line-height: 1.5;
+	font-size: 26px;
+	line-height: 1.42;
 	font-weight: 400;
-	color: #1e293b;
+	color: #0f172a;
 	margin: 0;
 	max-width: 540px;
 }

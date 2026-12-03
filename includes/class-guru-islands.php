@@ -325,38 +325,60 @@ class Guru_Engine_Islands {
 					<input type="hidden" name="island_id" value="<?php echo (int) $edit_post->ID; ?>" />
 				<?php endif; ?>
 
-				<input type="text" name="island_name" required placeholder="Island Name (e.g. Saint Lucia)" value="<?php echo $edit_post ? esc_attr( $edit_post->post_title ) : ''; ?>" style="width:100%;" />
+				<div style="border-bottom:1px solid #e2e8f0; padding-bottom:14px;">
+					<h3 style="margin:0 0 10px; font-size:14px; color:#13266E;">1. Hero &amp; Card Settings</h3>
+					<label style="display:block; font-weight:600; margin-bottom:4px;">Island Name</label>
+					<input type="text" name="island_name" required placeholder="Island Name (e.g. Saint Lucia)" value="<?php echo $edit_post ? esc_attr( $edit_post->post_title ) : ''; ?>" style="width:100%; margin-bottom:10px;" />
 
-				<?php $edit_img = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_image', true ) : ''; ?>
-				<div style="display:flex; gap:10px; align-items:center;">
-					<input type="hidden" id="guru_island_image_url" name="image_url" value="<?php echo esc_attr( $edit_img ); ?>" />
-					<button type="button" id="guru_island_media_btn" class="button">Select Card Image</button>
-					<div id="guru_island_image_preview" style="<?php echo $edit_img ? '' : 'display:none;'; ?>">
-						<img src="<?php echo esc_url( $edit_img ); ?>" alt="" style="max-width:90px; height:auto; border:1px solid #ccd0d4; display:block;" />
+					<label style="display:block; font-weight:600; margin-bottom:4px;">Card &amp; Hero Image</label>
+					<?php $edit_img = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_image', true ) : ''; ?>
+					<div style="display:flex; gap:10px; align-items:center; margin-bottom:12px;">
+						<input type="hidden" id="guru_island_image_url" name="image_url" value="<?php echo esc_attr( $edit_img ); ?>" />
+						<button type="button" id="guru_island_media_btn" class="button">Select Card Image</button>
+						<div id="guru_island_image_preview" style="<?php echo $edit_img ? '' : 'display:none;'; ?>">
+							<img src="<?php echo esc_url( $edit_img ); ?>" alt="" style="max-width:90px; height:auto; border:1px solid #ccd0d4; display:block;" />
+						</div>
+					</div>
+
+					<?php
+					$edit_pres_logo = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_presented_logo', true ) : '';
+					$edit_pres_name = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_presented_name', true ) : '';
+					?>
+					<label style="display:block; font-weight:600; margin-bottom:4px;">Hero &ldquo;Presented By&rdquo; Box (Logo &amp; Tourism Authority)</label>
+					<div style="display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; padding:10px;">
+						<div style="display:flex; gap:8px; align-items:center;">
+							<input type="hidden" id="guru_island_presented_logo" name="presented_logo" value="<?php echo esc_attr( $edit_pres_logo ); ?>" />
+							<button type="button" id="guru_island_presented_logo_btn" class="button">Select Presented Logo</button>
+							<button type="button" id="guru_island_presented_logo_clear" class="button" style="<?php echo $edit_pres_logo ? '' : 'display:none;'; ?>">Clear</button>
+							<img id="guru_island_presented_logo_preview" src="<?php echo esc_url( $edit_pres_logo ); ?>" alt="" style="max-height:32px; width:auto; <?php echo $edit_pres_logo ? '' : 'display:none;'; ?>" />
+						</div>
+						<input type="text" name="presented_name" placeholder="Presented By / Tourism Authority (e.g. Saint Lucia Tourism Authority)" value="<?php echo esc_attr( $edit_pres_name ); ?>" style="width:100%;" />
 					</div>
 				</div>
 
-				<?php
-				$edit_pres_logo = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_presented_logo', true ) : '';
-				$edit_pres_name = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_presented_name', true ) : '';
-				?>
-				<div style="display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; padding:10px;">
-					<div style="display:flex; gap:8px; align-items:center;">
-						<input type="hidden" id="guru_island_presented_logo" name="presented_logo" value="<?php echo esc_attr( $edit_pres_logo ); ?>" />
-						<button type="button" id="guru_island_presented_logo_btn" class="button">Select Presented Logo</button>
-						<button type="button" id="guru_island_presented_logo_clear" class="button" style="<?php echo $edit_pres_logo ? '' : 'display:none;'; ?>">Clear</button>
-						<img id="guru_island_presented_logo_preview" src="<?php echo esc_url( $edit_pres_logo ); ?>" alt="" style="max-height:32px; width:auto; <?php echo $edit_pres_logo ? '' : 'display:none;'; ?>" />
+				<div style="border-bottom:1px solid #e2e8f0; padding-bottom:14px;">
+					<h3 style="margin:0 0 10px; font-size:14px; color:#13266E;">2. Island Introduction &amp; Quick Facts Section</h3>
+					<label style="display:block; font-weight:600; margin-bottom:4px;">Introduction Text (Left Column)</label>
+					<textarea name="details_note" rows="3" placeholder="A short, confident introduction to the island..." style="width:100%; margin-bottom:10px;"><?php echo $edit_post ? esc_textarea( (string) get_post_meta( $edit_post->ID, '_guru_island_note', true ) ) : ''; ?></textarea>
+
+					<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+						<div>
+							<label style="display:block; font-weight:600; margin-bottom:4px;">Best Time to Visit</label>
+							<input type="text" name="best_time" placeholder="e.g. December – May" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_best_time', true ) ) : ''; ?>" style="width:100%;" />
+						</div>
+						<div>
+							<label style="display:block; font-weight:600; margin-bottom:4px;">Getting There (Airports)</label>
+							<input type="text" name="getting_there" placeholder="e.g. Hewanorra (UVF)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_getting_there', true ) ) : ''; ?>" style="width:100%;" />
+						</div>
+						<div>
+							<label style="display:block; font-weight:600; margin-bottom:4px;">Language</label>
+							<input type="text" name="language" placeholder="e.g. English" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_language', true ) ) : ''; ?>" style="width:100%;" />
+						</div>
+						<div>
+							<label style="display:block; font-weight:600; margin-bottom:4px;">Currency</label>
+							<input type="text" name="currency" placeholder="e.g. XCD" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_currency', true ) ) : ''; ?>" style="width:100%;" />
+						</div>
 					</div>
-					<input type="text" name="presented_name" placeholder="Presented By / Tourism Authority (e.g. Saint Lucia Tourism Authority)" value="<?php echo esc_attr( $edit_pres_name ); ?>" style="width:100%;" />
-				</div>
-
-				<textarea name="details_note" rows="2" placeholder="Short introduction to the island..." style="width:100%;"><?php echo $edit_post ? esc_textarea( (string) get_post_meta( $edit_post->ID, '_guru_island_note', true ) ) : ''; ?></textarea>
-
-				<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-					<input type="text" name="best_time" placeholder="Best Time to Visit (e.g. December – May)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_best_time', true ) ) : ''; ?>" />
-					<input type="text" name="getting_there" placeholder="Getting There (e.g. Airports)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_getting_there', true ) ) : ''; ?>" />
-					<input type="text" name="language" placeholder="Language (e.g. English)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_language', true ) ) : ''; ?>" />
-					<input type="text" name="currency" placeholder="Currency (e.g. XCD)" value="<?php echo $edit_post ? esc_attr( (string) get_post_meta( $edit_post->ID, '_guru_island_currency', true ) ) : ''; ?>" />
 				</div>
 
 				<?php
