@@ -1654,7 +1654,9 @@ body.guru-seeker-plus-checkout #payment #place_order {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	padding: 26px 22px;
+	justify-content: space-between;
+	min-height: 185px;
+	padding: 32px 26px;
 	border: 1px solid #e2e8f0;
 	background: #ffffff;
 	text-decoration: none !important;
@@ -1669,15 +1671,15 @@ body.guru-seeker-plus-checkout #payment #place_order {
 
 .guru-isl-more-icon {
 	color: #141B4A;
-	margin-bottom: 16px;
+	margin-bottom: 26px;
 	display: inline-flex;
 }
 
 .guru-isl-more-title {
-	font-size: 16px;
-	font-weight: 500;
+	font-size: 20px;
+	font-weight: 400;
 	color: #0f172a;
-	margin-bottom: 4px;
+	margin-bottom: 6px;
 }
 
 .guru-isl-more-sub {

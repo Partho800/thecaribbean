@@ -1057,30 +1057,53 @@ class Guru_Engine_Islands {
 		<?php
 		$explore_url   = add_query_arg( 'search_keywords', $title, home_url( '/explore/' ) );
 		$concierge_url = home_url( '/concierge/' );
+		$count_for     = function( $listing_type ) use ( $title ) {
+			global $wpdb;
+			$like = '%' . $wpdb->esc_like( $title ) . '%';
+			return (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(DISTINCT p.ID)
+					FROM {$wpdb->posts} p
+					INNER JOIN {$wpdb->postmeta} pm_type ON pm_type.post_id = p.ID AND pm_type.meta_key = '_case27_listing_type' AND pm_type.meta_value = %s
+					LEFT JOIN {$wpdb->postmeta} pm_loc ON pm_loc.post_id = p.ID AND pm_loc.meta_key = '_job_location'
+					WHERE p.post_type = 'job_listing'
+					AND p.post_status = 'publish'
+					AND ( p.post_title LIKE %s OR p.post_content LIKE %s OR pm_loc.meta_value LIKE %s )",
+					$listing_type,
+					$like,
+					$like,
+					$like
+				)
+			);
+		};
+		$stay_cnt = str_pad( (string) $count_for( 'accommodation' ), 2, '0', STR_PAD_LEFT );
+		$dine_cnt = str_pad( (string) $count_for( 'places' ), 2, '0', STR_PAD_LEFT );
+		$exp_cnt  = str_pad( (string) $count_for( 'events' ), 2, '0', STR_PAD_LEFT );
+		$prop_cnt = str_pad( (string) $count_for( 'real-estate' ), 2, '0', STR_PAD_LEFT );
 		$more_cards    = array(
 			array(
 				'title' => 'Stay',
-				'sub'   => 'Curated places',
+				'sub'   => $stay_cnt . ' places',
 				'url'   => add_query_arg( 'type', 'accommodation', $explore_url ),
-				'svg'   => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7v11M21 18v-5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v5M3 14h18M7 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>',
+				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7v11M21 18v-5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v5M3 14h18M7 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>',
 			),
 			array(
 				'title' => 'Dine',
-				'sub'   => 'Curated places',
+				'sub'   => $dine_cnt . ' places',
 				'url'   => add_query_arg( 'type', 'places', $explore_url ),
-				'svg'   => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M16 3v18M16 3c2.5 0 4 2 4 5s-1.5 5-4 5"/></svg>',
+				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M16 3v18M16 3c2.5 0 4 2 4 5s-1.5 5-4 5"/></svg>',
 			),
 			array(
 				'title' => 'Experiences',
-				'sub'   => 'Curated places',
+				'sub'   => $exp_cnt . ' places',
 				'url'   => add_query_arg( 'type', 'events', $explore_url ),
-				'svg'   => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
 			),
 			array(
 				'title' => 'Property',
-				'sub'   => 'Curated listings',
+				'sub'   => $prop_cnt . ' listings',
 				'url'   => add_query_arg( 'type', 'real-estate', $explore_url ),
-				'svg'   => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 10.5 12 3l9 7.5V21H3V10.5Z"/><path d="M9 21v-6h6v6"/></svg>',
+				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10.5 12 3l9 7.5V21H3V10.5Z"/><path d="M9 21v-6h6v6"/></svg>',
 			),
 		);
 		?>
