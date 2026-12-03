@@ -778,23 +778,27 @@ class Guru_Engine_Islands {
 		ob_start();
 		?>
 		<section class="guru-isl-section" id="<?php echo esc_attr( $uid ); ?>">
-			<div class="guru-isl-track" role="region" aria-label="Explore by island">
-				<?php foreach ( $islands as $isl ) : ?>
-					<?php
-					$img_url = (string) get_post_meta( $isl->ID, '_guru_island_image', true );
-					$art     = (string) get_post_meta( $isl->ID, '_guru_island_art', true );
-					$url     = get_permalink( $isl->ID );
-					?>
-					<a href="<?php echo esc_url( $url ); ?>" class="guru-isl-card" draggable="false">
-						<?php if ( $img_url ) : ?>
-							<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $isl->post_title ); ?>" class="guru-isl-img" loading="lazy" draggable="false" />
-						<?php else : ?>
-							<?php echo self::get_default_svg( $art ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-						<?php endif; ?>
-						<span class="guru-isl-grad" aria-hidden="true"></span>
-						<span class="guru-isl-name"><?php echo esc_html( $isl->post_title ); ?></span>
-					</a>
-				<?php endforeach; ?>
+			<div class="guru-isl-carousel-wrap">
+				<button type="button" class="guru-isl-nav-btn is-prev" aria-label="Previous islands">&lsaquo;</button>
+				<div class="guru-isl-track" role="region" aria-label="Explore by island">
+					<?php foreach ( $islands as $isl ) : ?>
+						<?php
+						$img_url = (string) get_post_meta( $isl->ID, '_guru_island_image', true );
+						$art     = (string) get_post_meta( $isl->ID, '_guru_island_art', true );
+						$url     = get_permalink( $isl->ID );
+						?>
+						<a href="<?php echo esc_url( $url ); ?>" class="guru-isl-card" draggable="false">
+							<?php if ( $img_url ) : ?>
+								<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $isl->post_title ); ?>" class="guru-isl-img" loading="lazy" draggable="false" />
+							<?php else : ?>
+								<?php echo self::get_default_svg( $art ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+							<?php endif; ?>
+							<span class="guru-isl-grad" aria-hidden="true"></span>
+							<span class="guru-isl-name"><?php echo esc_html( $isl->post_title ); ?></span>
+						</a>
+					<?php endforeach; ?>
+				</div>
+				<button type="button" class="guru-isl-nav-btn is-next" aria-label="Next islands">&rsaquo;</button>
 			</div>
 		</section>
 		<script>
@@ -803,6 +807,23 @@ class Guru_Engine_Islands {
 			if (!root) return;
 			var track = root.querySelector('.guru-isl-track');
 			if (!track) return;
+
+			var prevBtn = root.querySelector('.guru-isl-nav-btn.is-prev');
+			var nextBtn = root.querySelector('.guru-isl-nav-btn.is-next');
+			var stepSize = function() {
+				var firstCard = track.querySelector('.guru-isl-card');
+				return firstCard ? (firstCard.offsetWidth + 16) : 300;
+			};
+			if (prevBtn) {
+				prevBtn.addEventListener('click', function() {
+					track.scrollBy({ left: -stepSize(), behavior: 'smooth' });
+				});
+			}
+			if (nextBtn) {
+				nextBtn.addEventListener('click', function() {
+					track.scrollBy({ left: stepSize(), behavior: 'smooth' });
+				});
+			}
 
 			var isDown = false, startX = 0, scrollLeft = 0, moved = false;
 

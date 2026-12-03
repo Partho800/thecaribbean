@@ -123,48 +123,87 @@ header.c27-main-header.header.header-scroll .mobile-menu a span {
 }
 
 header.c27-main-header.header.header-scroll .logo img,
-body:not(.home) header.c27-main-header.header .logo img {
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .logo img {
 	filter: brightness(0) saturate(100%) invert(12%) sepia(100%) saturate(2000%) hue-rotate(221deg) brightness(85%);
 }
 
 /* Note 8: Interior pages always use a white navigation bar with legible #13266E text & icons */
-body:not(.home) header.c27-main-header.header .header-skin,
-body:not(.home) header.c27-main-header.header.header-dark-skin .header-skin {
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .header-skin,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header.header-dark-skin .header-skin {
 	background: #ffffff !important;
 	border-bottom: 1px solid #ebebeb !important;
 }
 
-body:not(.home) header.c27-main-header.header .i-nav > ul > li > a,
-body:not(.home) header.c27-main-header.header .i-nav > ul > li .submenu-toggle i,
-body:not(.home) header.c27-main-header.header .main-nav li.has-children:after,
-body:not(.home) header.c27-main-header.header .main-nav li.menu-item-has-children:after,
-body:not(.home) header.c27-main-header.header .user-area > a,
-body:not(.home) header.c27-main-header.header .user-area > span,
-body:not(.home) header.c27-main-header.header .user-area .user-profile-name,
-body:not(.home) header.c27-main-header.header .user-area .user-profile-name i,
-body:not(.home) header.c27-main-header.header .user-area a[data-toggle="modal"],
-body:not(.home) header.c27-main-header.header .user-area > i.user-area-icon,
-body:not(.home) header.c27-main-header.header .header-search input,
-body:not(.home) header.c27-main-header.header .header-search > i,
-body:not(.home) header.c27-main-header.header .view-cart-contents > span,
-body:not(.home) header.c27-main-header.header .chat-counter-container,
-body:not(.home) header.c27-main-header.header .chat-counter-container i,
-body:not(.home) header.c27-main-header.header .chat-counter-container > span,
-body:not(.home) header.c27-main-header.header .messaging-center,
-body:not(.home) header.c27-main-header.header .messaging-center i,
-body:not(.home) header.c27-main-header.header a[data-target="#ml-messages-modal"],
-body:not(.home) header.c27-main-header.header a[data-target="#ml-messages-modal"] i,
-body:not(.home) header.c27-main-header.header .search-trigger a i,
-body:not(.home) header.c27-main-header.header .mob-sign-in i,
-body:not(.home) header.c27-main-header.header .mobile-menu-lines i {
+body.guru-transparent-header .c27-top-content-margin {
+	display: none !important;
+}
+
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .header-skin {
+	background: transparent !important;
+	border-bottom: none !important;
+}
+
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .i-nav > ul > li > a,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .i-nav > ul > li .submenu-toggle i,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .main-nav li.has-children:after,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .main-nav li.menu-item-has-children:after,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .user-area > a,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .user-area > span,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .user-area .user-profile-name,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .user-area .user-profile-name i,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .user-area a[data-toggle="modal"],
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .user-area > i.user-area-icon,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .header-search input,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .header-search > i,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .view-cart-contents > span,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .chat-counter-container,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .chat-counter-container i,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .chat-counter-container > span,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .messaging-center,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .messaging-center i,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) a[data-target="#ml-messages-modal"],
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) a[data-target="#ml-messages-modal"] i,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .search-trigger a i,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .mob-sign-in i,
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .mobile-menu-lines i {
+	color: #ffffff !important;
+}
+
+body.guru-transparent-header header.c27-main-header.header:not(.header-scroll) .header-search input::placeholder {
+	color: rgba(255, 255, 255, 0.85) !important;
+}
+
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .i-nav > ul > li > a,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .i-nav > ul > li .submenu-toggle i,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .main-nav li.has-children:after,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .main-nav li.menu-item-has-children:after,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .user-area > a,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .user-area > span,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .user-area .user-profile-name,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .user-area .user-profile-name i,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .user-area a[data-toggle="modal"],
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .user-area > i.user-area-icon,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .header-search input,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .header-search > i,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .view-cart-contents > span,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .chat-counter-container,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .chat-counter-container i,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .chat-counter-container > span,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .messaging-center,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .messaging-center i,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header a[data-target="#ml-messages-modal"],
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header a[data-target="#ml-messages-modal"] i,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .search-trigger a i,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .mob-sign-in i,
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .mobile-menu-lines i {
 	color: #13266E !important;
 }
 
-body:not(.home) header.c27-main-header.header .header-search input::placeholder {
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .header-search input::placeholder {
 	color: #13266E !important;
 	opacity: 1;
 }
 
-body:not(.home) header.c27-main-header.header .mobile-menu a span {
+body:not(.home):not(.guru-transparent-header) header.c27-main-header.header .mobile-menu a span {
 	background: #13266E !important;
 }

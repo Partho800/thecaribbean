@@ -83,6 +83,12 @@ function thecaribbean_override_brand_color() {
 if ( ! is_admin() ) {
 	add_filter( 'option_options_general_brand_color', 'thecaribbean_override_brand_color' );
 	add_filter( 'show_admin_bar', '__return_false', PHP_INT_MAX );
+	add_filter( 'body_class', function ( $classes ) {
+		if ( is_page( 'home-page' ) ) {
+			$classes[] = 'guru-transparent-header';
+		}
+		return $classes;
+	} );
 }
 
 /**

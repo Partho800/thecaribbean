@@ -67,8 +67,9 @@ body.home header.c27-main-header:not(.header-scroll) .header-button a.buttons.bu
 	border-bottom: 1px solid #ffffff !important;
 }
 
-body:not(.home) header.c27-main-header .header-button a.buttons.button-1,
-body.home header.c27-main-header.header-scroll .header-button a.buttons.button-1 {
+body:not(.home):not(.guru-transparent-header) header.c27-main-header .header-button a.buttons.button-1,
+body.home header.c27-main-header.header-scroll .header-button a.buttons.button-1,
+body.guru-transparent-header header.c27-main-header.header-scroll .header-button a.buttons.button-1 {
 	color: #13266E !important;
 	border-bottom: 1px solid #13266E !important;
 }
@@ -1065,6 +1066,10 @@ body.guru-seeker-plus-checkout #payment #place_order {
 	margin: 0;
 }
 
+.guru-isl-carousel-wrap {
+	position: relative;
+}
+
 .guru-isl-track {
 	display: flex;
 	flex-wrap: nowrap;
@@ -1074,7 +1079,9 @@ body.guru-seeker-plus-checkout #payment #place_order {
 	cursor: grab;
 	user-select: none;
 	-webkit-overflow-scrolling: touch;
-	padding-bottom: 10px;
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+	padding-bottom: 0;
 }
 
 .guru-isl-track.is-dragging {
@@ -1082,11 +1089,48 @@ body.guru-seeker-plus-checkout #payment #place_order {
 }
 
 .guru-isl-track::-webkit-scrollbar {
-	height: 5px;
+	display: none;
 }
 
-.guru-isl-track::-webkit-scrollbar-thumb {
-	background: #cbd5e1;
+.guru-isl-nav-btn {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 6;
+	width: 38px;
+	height: 38px;
+	background: rgba(20, 27, 74, 0.88) !important;
+	color: #ffffff !important;
+	border: 1px solid rgba(255, 255, 255, 0.25) !important;
+	font-size: 22px;
+	line-height: 1;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 0 !important;
+	transition: background-color 0.2s ease;
+}
+
+.guru-isl-nav-btn:hover {
+	background: #141B4A !important;
+}
+
+.guru-isl-nav-btn.is-prev {
+	left: -18px;
+}
+
+.guru-isl-nav-btn.is-next {
+	right: -18px;
+}
+
+@media (max-width: 767px) {
+	.guru-isl-nav-btn.is-prev {
+		left: 6px;
+	}
+	.guru-isl-nav-btn.is-next {
+		right: 6px;
+	}
 }
 
 .guru-isl-card {
