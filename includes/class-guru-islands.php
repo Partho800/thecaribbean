@@ -953,7 +953,7 @@ class Guru_Engine_Islands {
 			<div class="guru-isl-events-section" id="<?php echo esc_attr( $ev_uid ); ?>">
 				<div class="guru-isl-events-head">
 					<div>
-						<div class="guru-isl-fact-label">PRESENTED BY THE CARIBBEAN GURU</div>
+						<div class="guru-isl-fact-label">PRESENTED BY <?php echo esc_html( strtoupper( $pres_name ?: 'THE CARIBBEAN GURU' ) ); ?></div>
 						<h2 class="guru-isl-events-title">Events in <?php echo esc_html( $title ); ?></h2>
 					</div>
 					<a href="<?php echo esc_url( $flag_url ?: home_url( '/explore/' ) ); ?>" class="guru-isl-fullcal-link">FULL CALENDAR</a>
