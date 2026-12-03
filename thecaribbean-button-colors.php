@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Addon
  * Description: Customizes site branding (#13266E), white scrolled header & page background, listing sq ft sync, and powers the Explorer+ Voucher Redemption, Dynamic QR Card, Guru Points, and Merchant Payouts system.
- * Version: 2.0.0
+ * Version: 2.1.0
  * Author: Raju
  * Author URI: https://pnscodebd.vercel.app/
  * Requires PHP: 7.4
