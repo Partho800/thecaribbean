@@ -253,6 +253,9 @@ class Guru_Engine_Islands {
 					)
 				);
 			}
+			if ( '' === (string) get_post_meta( $isl->ID, '_guru_island_presented_name', true ) ) {
+				update_post_meta( $isl->ID, '_guru_island_presented_name', $isl->post_title . ' Tourism Authority' );
+			}
 		}
 		update_option( 'guru_default_islands_events_seeded', '1' );
 	}
@@ -331,6 +334,20 @@ class Guru_Engine_Islands {
 					<div id="guru_island_image_preview" style="<?php echo $edit_img ? '' : 'display:none;'; ?>">
 						<img src="<?php echo esc_url( $edit_img ); ?>" alt="" style="max-width:90px; height:auto; border:1px solid #ccd0d4; display:block;" />
 					</div>
+				</div>
+
+				<?php
+				$edit_pres_logo = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_presented_logo', true ) : '';
+				$edit_pres_name = $edit_post ? (string) get_post_meta( $edit_post->ID, '_guru_island_presented_name', true ) : '';
+				?>
+				<div style="display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; padding:10px;">
+					<div style="display:flex; gap:8px; align-items:center;">
+						<input type="hidden" id="guru_island_presented_logo" name="presented_logo" value="<?php echo esc_attr( $edit_pres_logo ); ?>" />
+						<button type="button" id="guru_island_presented_logo_btn" class="button">Select Presented Logo</button>
+						<button type="button" id="guru_island_presented_logo_clear" class="button" style="<?php echo $edit_pres_logo ? '' : 'display:none;'; ?>">Clear</button>
+						<img id="guru_island_presented_logo_preview" src="<?php echo esc_url( $edit_pres_logo ); ?>" alt="" style="max-height:32px; width:auto; <?php echo $edit_pres_logo ? '' : 'display:none;'; ?>" />
+					</div>
+					<input type="text" name="presented_name" placeholder="Presented By / Tourism Authority (e.g. Saint Lucia Tourism Authority)" value="<?php echo esc_attr( $edit_pres_name ); ?>" style="width:100%;" />
 				</div>
 
 				<textarea name="details_note" rows="2" placeholder="Short introduction to the island..." style="width:100%;"><?php echo $edit_post ? esc_textarea( (string) get_post_meta( $edit_post->ID, '_guru_island_note', true ) ) : ''; ?></textarea>
@@ -527,6 +544,35 @@ class Guru_Engine_Islands {
 			$(document).on('click', '.guru-admin-ev-remove', function() {
 				$(this).closest('.guru-admin-ev-row').remove();
 			});
+
+			var presFrame;
+			$('#guru_island_presented_logo_btn').on('click', function(e) {
+				e.preventDefault();
+				if (presFrame) {
+					presFrame.open();
+					return;
+				}
+				presFrame = wp.media({
+					title: 'Select Presented By Logo',
+					button: { text: 'Use This Logo' },
+					multiple: false
+				});
+				presFrame.on('select', function() {
+					var attachment = presFrame.state().get('selection').first().toJSON();
+					if (attachment && attachment.url) {
+						$('#guru_island_presented_logo').val(attachment.url);
+						$('#guru_island_presented_logo_preview').attr('src', attachment.url).show();
+						$('#guru_island_presented_logo_clear').show();
+					}
+				});
+				presFrame.open();
+			});
+
+			$('#guru_island_presented_logo_clear').on('click', function() {
+				$('#guru_island_presented_logo').val('');
+				$('#guru_island_presented_logo_preview').attr('src', '').hide();
+				$(this).hide();
+			});
 		});
 		</script>
 		<?php
@@ -574,6 +620,11 @@ class Guru_Engine_Islands {
 				update_post_meta( $pid, '_guru_island_getting_there', $getting_there );
 				update_post_meta( $pid, '_guru_island_language', $language );
 				update_post_meta( $pid, '_guru_island_currency', $currency );
+
+				$pres_logo = isset( $_POST['presented_logo'] ) ? esc_url_raw( wp_unslash( $_POST['presented_logo'] ) ) : '';
+				$pres_name = isset( $_POST['presented_name'] ) ? sanitize_text_field( wp_unslash( $_POST['presented_name'] ) ) : '';
+				update_post_meta( $pid, '_guru_island_presented_logo', $pres_logo );
+				update_post_meta( $pid, '_guru_island_presented_name', $pres_name );
 
 				$gallery_urls = isset( $_POST['gallery_urls'] ) && is_array( $_POST['gallery_urls'] ) ? array_values( array_filter( array_map( 'esc_url_raw', wp_unslash( $_POST['gallery_urls'] ) ) ) ) : array();
 				update_post_meta( $pid, '_guru_island_gallery', $gallery_urls );
@@ -761,6 +812,8 @@ class Guru_Engine_Islands {
 		$currency      = trim( (string) get_post_meta( $island_id, '_guru_island_currency', true ) );
 		$img_url       = (string) get_post_meta( $island_id, '_guru_island_image', true );
 		$art           = (string) get_post_meta( $island_id, '_guru_island_art', true );
+		$pres_logo     = trim( (string) get_post_meta( $island_id, '_guru_island_presented_logo', true ) );
+		$pres_name     = trim( (string) get_post_meta( $island_id, '_guru_island_presented_name', true ) );
 
 		$facts = array();
 		if ( '' !== $best_time ) {
@@ -794,10 +847,19 @@ class Guru_Engine_Islands {
 					<span><?php echo esc_html( strtoupper( $title ) ); ?></span>
 				</nav>
 				<h1 class="guru-isl-hero-title"><?php echo esc_html( $title ); ?></h1>
-				<div class="guru-isl-presented-box">
-					<span class="guru-isl-presented-label">PRESENTED BY</span>
-					<span class="guru-isl-presented-badge">THE CARIBBEAN GURU</span>
-				</div>
+				<?php if ( '' !== $pres_logo || '' !== $pres_name ) : ?>
+					<div class="guru-isl-presented-box">
+						<span class="guru-isl-presented-label">PRESENTED BY</span>
+						<?php if ( '' !== $pres_logo ) : ?>
+							<img src="<?php echo esc_url( $pres_logo ); ?>" alt="<?php echo esc_attr( $pres_name ); ?>" class="guru-isl-presented-logo" />
+						<?php else : ?>
+							<span class="guru-isl-presented-logo-placeholder">LOGO</span>
+						<?php endif; ?>
+						<?php if ( '' !== $pres_name ) : ?>
+							<span class="guru-isl-presented-name"><?php echo esc_html( $pres_name ); ?></span>
+						<?php endif; ?>
+					</div>
+				<?php endif; ?>
 			</div>
 		</div>
 

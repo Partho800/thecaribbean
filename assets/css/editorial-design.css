@@ -1734,3 +1734,27 @@ body.guru-seeker-plus-checkout #payment #place_order {
 	background: #ffffff;
 	color: #141B4A !important;
 }
+
+.guru-isl-presented-logo {
+	max-height: 24px;
+	width: auto;
+	max-width: 96px;
+	object-fit: contain;
+	display: block;
+}
+
+.guru-isl-presented-logo-placeholder {
+	border: 1px dashed rgba(255, 255, 255, 0.45);
+	padding: 4px 14px;
+	font-size: 9px;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.guru-isl-presented-name {
+	font-size: 10px;
+	font-weight: 500;
+	letter-spacing: 0.16em;
+	color: rgba(255, 255, 255, 0.9);
+}
