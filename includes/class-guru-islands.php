@@ -1055,48 +1055,53 @@ class Guru_Engine_Islands {
 		<?php endif; ?>
 
 		<?php
-		$explore_url   = add_query_arg( 'search_keywords', $title, home_url( '/explore/' ) );
+		$explore_url   = add_query_arg( 'search_location', $title, home_url( '/explore/' ) );
 		$concierge_url = home_url( '/concierge/' );
-		$count_for     = function( $listing_type ) use ( $title ) {
+		$alt_title     = str_ireplace( 'Saint ', 'St. ', $title );
+		$count_for     = function( $listing_types ) use ( $title, $alt_title ) {
 			global $wpdb;
-			$like = '%' . $wpdb->esc_like( $title ) . '%';
+			$types        = (array) $listing_types;
+			$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+			$like1        = '%' . $wpdb->esc_like( $title ) . '%';
+			$like2        = '%' . $wpdb->esc_like( $alt_title ) . '%';
+			$params       = array_merge( $types, array( $like1, $like2, $like1, $like2, $like1, $like1 ) );
 			return (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT COUNT(DISTINCT p.ID)
 					FROM {$wpdb->posts} p
-					INNER JOIN {$wpdb->postmeta} pm_type ON pm_type.post_id = p.ID AND pm_type.meta_key = '_case27_listing_type' AND pm_type.meta_value = %s
+					INNER JOIN {$wpdb->postmeta} pm_type ON pm_type.post_id = p.ID AND pm_type.meta_key = '_case27_listing_type' AND pm_type.meta_value IN ({$placeholders})
 					LEFT JOIN {$wpdb->postmeta} pm_loc ON pm_loc.post_id = p.ID AND pm_loc.meta_key = '_job_location'
+					LEFT JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+					LEFT JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'region'
+					LEFT JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
 					WHERE p.post_type = 'job_listing'
 					AND p.post_status = 'publish'
-					AND ( p.post_title LIKE %s OR p.post_content LIKE %s OR pm_loc.meta_value LIKE %s )",
-					$listing_type,
-					$like,
-					$like,
-					$like
+					AND ( t.name LIKE %s OR t.name LIKE %s OR pm_loc.meta_value LIKE %s OR pm_loc.meta_value LIKE %s OR p.post_title LIKE %s OR p.post_content LIKE %s )",
+					$params
 				)
 			);
 		};
-		$stay_cnt = str_pad( (string) $count_for( 'accommodation' ), 2, '0', STR_PAD_LEFT );
-		$dine_cnt = str_pad( (string) $count_for( 'places' ), 2, '0', STR_PAD_LEFT );
-		$exp_cnt  = str_pad( (string) $count_for( 'events' ), 2, '0', STR_PAD_LEFT );
-		$prop_cnt = str_pad( (string) $count_for( 'real-estate' ), 2, '0', STR_PAD_LEFT );
+		$stay_cnt = str_pad( (string) $count_for( array( 'accommodation', 'hotels', 'stay', 'place' ) ), 2, '0', STR_PAD_LEFT );
+		$dine_cnt = str_pad( (string) $count_for( array( 'place', 'places', 'restaurants' ) ), 2, '0', STR_PAD_LEFT );
+		$exp_cnt  = str_pad( (string) $count_for( array( 'event', 'events', 'experiences' ) ), 2, '0', STR_PAD_LEFT );
+		$prop_cnt = str_pad( (string) $count_for( array( 'real-estate', 'property' ) ), 2, '0', STR_PAD_LEFT );
 		$more_cards    = array(
 			array(
 				'title' => 'Stay',
 				'sub'   => $stay_cnt . ' places',
-				'url'   => add_query_arg( 'type', 'accommodation', $explore_url ),
+				'url'   => add_query_arg( 'type', 'place', $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7v11M21 18v-5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v5M3 14h18M7 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>',
 			),
 			array(
 				'title' => 'Dine',
 				'sub'   => $dine_cnt . ' places',
-				'url'   => add_query_arg( 'type', 'places', $explore_url ),
+				'url'   => add_query_arg( 'type', 'place', $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M16 3v18M16 3c2.5 0 4 2 4 5s-1.5 5-4 5"/></svg>',
 			),
 			array(
 				'title' => 'Experiences',
 				'sub'   => $exp_cnt . ' places',
-				'url'   => add_query_arg( 'type', 'events', $explore_url ),
+				'url'   => add_query_arg( 'type', 'event', $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
 			),
 			array(
