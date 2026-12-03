@@ -1068,6 +1068,7 @@ body.guru-seeker-plus-checkout #payment #place_order {
 
 .guru-isl-carousel-wrap {
 	position: relative;
+	padding: 0 52px;
 }
 
 .guru-isl-track {
@@ -1117,19 +1118,22 @@ body.guru-seeker-plus-checkout #payment #place_order {
 }
 
 .guru-isl-nav-btn.is-prev {
-	left: -18px;
+	left: 0;
 }
 
 .guru-isl-nav-btn.is-next {
-	right: -18px;
+	right: 0;
 }
 
 @media (max-width: 767px) {
+	.guru-isl-carousel-wrap {
+		padding: 0 42px;
+	}
 	.guru-isl-nav-btn.is-prev {
-		left: 6px;
+		left: 0;
 	}
 	.guru-isl-nav-btn.is-next {
-		right: 6px;
+		right: 0;
 	}
 }
 
