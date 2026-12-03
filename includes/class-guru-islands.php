@@ -779,7 +779,9 @@ class Guru_Engine_Islands {
 		?>
 		<section class="guru-isl-section" id="<?php echo esc_attr( $uid ); ?>">
 			<div class="guru-isl-carousel-wrap">
-				<button type="button" class="guru-isl-nav-btn is-prev" aria-label="Previous islands">&lsaquo;</button>
+				<button type="button" class="guru-isl-nav-btn is-prev" aria-label="Previous islands">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+				</button>
 				<div class="guru-isl-track" role="region" aria-label="Explore by island">
 					<?php foreach ( $islands as $isl ) : ?>
 						<?php
@@ -798,7 +800,9 @@ class Guru_Engine_Islands {
 						</a>
 					<?php endforeach; ?>
 				</div>
-				<button type="button" class="guru-isl-nav-btn is-next" aria-label="Next islands">&rsaquo;</button>
+				<button type="button" class="guru-isl-nav-btn is-next" aria-label="Next islands">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+				</button>
 			</div>
 		</section>
 		<script>
