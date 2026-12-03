@@ -420,9 +420,10 @@ class Guru_Engine_Islands {
 					<strong>Upcoming Events List</strong>
 					<div id="guru_island_events_rows" style="display:grid; gap:6px; margin-top:6px;">
 						<?php foreach ( $edit_events as $ev ) : ?>
-							<div class="guru-admin-ev-row" style="display:grid; grid-template-columns:60px 70px 1.4fr 1.4fr 1fr auto; gap:6px; align-items:center;">
-								<input type="text" name="ev_day[]" placeholder="Day" value="<?php echo esc_attr( isset( $ev['day'] ) ? $ev['day'] : '' ); ?>" />
-								<input type="text" name="ev_month[]" placeholder="MON" value="<?php echo esc_attr( isset( $ev['month'] ) ? $ev['month'] : '' ); ?>" />
+							<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:60px 70px 1.4fr 1.4fr 1fr auto; gap:6px; align-items:center;">
+								<input type="date" class="guru-admin-ev-date-picker" tabindex="-1" style="position:absolute; left:0; top:0; opacity:0; pointer-events:none; width:1px; height:1px;" />
+								<input type="text" name="ev_day[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="Day" value="<?php echo esc_attr( isset( $ev['day'] ) ? $ev['day'] : '' ); ?>" style="cursor:pointer; background:#fff;" />
+								<input type="text" name="ev_month[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="MON" value="<?php echo esc_attr( isset( $ev['month'] ) ? $ev['month'] : '' ); ?>" style="cursor:pointer; background:#fff;" />
 								<input type="text" name="ev_title[]" placeholder="Event Name" value="<?php echo esc_attr( isset( $ev['title'] ) ? $ev['title'] : '' ); ?>" />
 								<input type="text" name="ev_venue[]" placeholder="Venue · Town" value="<?php echo esc_attr( isset( $ev['venue'] ) ? $ev['venue'] : '' ); ?>" />
 								<?php $ev_lbl = isset( $ev['label'] ) ? $ev['label'] : 'TICKETS'; ?>
@@ -553,15 +554,41 @@ class Guru_Engine_Islands {
 			});
 
 			$('#guru_island_add_ev_btn').on('click', function() {
-				var row = '<div class="guru-admin-ev-row" style="display:grid; grid-template-columns:60px 70px 1.4fr 1.4fr 1fr auto; gap:6px; align-items:center;">'
-					+ '<input type="text" name="ev_day[]" placeholder="Day" />'
-					+ '<input type="text" name="ev_month[]" placeholder="MON" />'
+				var row = '<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:60px 70px 1.4fr 1.4fr 1fr auto; gap:6px; align-items:center;">'
+					+ '<input type="date" class="guru-admin-ev-date-picker" tabindex="-1" style="position:absolute; left:0; top:0; opacity:0; pointer-events:none; width:1px; height:1px;" />'
+					+ '<input type="text" name="ev_day[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="Day" style="cursor:pointer; background:#fff;" />'
+					+ '<input type="text" name="ev_month[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="MON" style="cursor:pointer; background:#fff;" />'
 					+ '<input type="text" name="ev_title[]" placeholder="Event Name" />'
 					+ '<input type="text" name="ev_venue[]" placeholder="Venue · Town" />'
 					+ '<input type="text" name="ev_label[]" placeholder="Tickets Text (e.g. TICKETS)" value="TICKETS" />'
 					+ '<button type="button" class="button guru-admin-ev-remove">&times;</button>'
 					+ '</div>';
 				$('#guru_island_events_rows').append(row);
+			});
+
+			var monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+			$(document).on('click', '.guru-admin-ev-pick-trigger', function() {
+				var picker = $(this).closest('.guru-admin-ev-row').find('.guru-admin-ev-date-picker').get(0);
+				if (!picker) return;
+				if (typeof picker.showPicker === 'function') {
+					picker.showPicker();
+				} else {
+					picker.focus();
+					picker.click();
+				}
+			});
+
+			$(document).on('change', '.guru-admin-ev-date-picker', function() {
+				var val = $(this).val();
+				if (!val) return;
+				var parts = val.split('-');
+				if (parts.length !== 3) return;
+				var mIdx = parseInt(parts[1], 10) - 1;
+				var day  = parts[2];
+				var mon  = monthNames[mIdx] || '';
+				var row  = $(this).closest('.guru-admin-ev-row');
+				row.find('input[name="ev_day[]"]').val(day);
+				row.find('input[name="ev_month[]"]').val(mon);
 			});
 
 			$(document).on('click', '.guru-admin-ev-remove', function() {
