@@ -1042,7 +1042,7 @@ body.guru-seeker-plus-checkout #payment #place_order {
 .guru-isl-section {
 	max-width: 1200px;
 	margin: 48px auto;
-	padding: 0 16px;
+	padding: 0;
 }
 
 .guru-isl-header {
@@ -1068,7 +1068,7 @@ body.guru-seeker-plus-checkout #payment #place_order {
 
 .guru-isl-carousel-wrap {
 	position: relative;
-	padding: 0 54px;
+	padding: 0;
 }
 
 .guru-isl-track {
@@ -1119,8 +1119,8 @@ body.guru-seeker-plus-checkout #payment #place_order {
 	border-color: #141B4A !important;
 }
 
-.guru-isl-nav-btn.is-prev { left: 0; }
-.guru-isl-nav-btn.is-next { right: 0; }
+.guru-isl-nav-btn.is-prev { left: -48px; }
+.guru-isl-nav-btn.is-next { right: -48px; }
 
 /* Style 2: Top-Right Editorial Pair */
 .guru-isl-carousel-wrap.is-arrow-style-2 {
@@ -1178,7 +1178,7 @@ body.guru-seeker-plus-checkout #payment #place_order {
 
 /* Style 5: Clean Ghost Arrows (No Box, Outside) */
 .guru-isl-carousel-wrap.is-arrow-style-5 {
-	padding: 0 48px;
+	padding: 0;
 }
 .guru-isl-carousel-wrap.is-arrow-style-5 .guru-isl-nav-btn {
 	background: transparent !important;
@@ -1193,10 +1193,14 @@ body.guru-seeker-plus-checkout #payment #place_order {
 	transform: translateY(-50%) scale(1.15);
 }
 
-@media (max-width: 767px) {
-	.guru-isl-carousel-wrap.is-arrow-style-1,
-	.guru-isl-carousel-wrap.is-arrow-style-5 {
-		padding: 0 42px;
+@media (max-width: 1300px) {
+	.guru-isl-carousel-wrap.is-arrow-style-1 .guru-isl-nav-btn.is-prev,
+	.guru-isl-carousel-wrap.is-arrow-style-5 .guru-isl-nav-btn.is-prev {
+		left: 10px;
+	}
+	.guru-isl-carousel-wrap.is-arrow-style-1 .guru-isl-nav-btn.is-next,
+	.guru-isl-carousel-wrap.is-arrow-style-5 .guru-isl-nav-btn.is-next {
+		right: 10px;
 	}
 }
 
