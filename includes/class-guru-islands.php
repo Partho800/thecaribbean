@@ -815,6 +815,21 @@ class Guru_Engine_Islands {
 		$pres_logo     = trim( (string) get_post_meta( $island_id, '_guru_island_presented_logo', true ) );
 		$pres_name     = trim( (string) get_post_meta( $island_id, '_guru_island_presented_name', true ) );
 
+		if ( '' === $pres_logo ) {
+			$custom_logo_id = (int) get_theme_mod( 'custom_logo' );
+			if ( $custom_logo_id > 0 ) {
+				$pres_logo = (string) wp_get_attachment_image_url( $custom_logo_id, 'full' );
+			}
+		}
+		if ( '' === $pres_logo ) {
+			$header_logo = get_option( 'options_header_logo' );
+			if ( is_numeric( $header_logo ) && (int) $header_logo > 0 ) {
+				$pres_logo = (string) wp_get_attachment_image_url( (int) $header_logo, 'full' );
+			} elseif ( is_string( $header_logo ) && '' !== $header_logo ) {
+				$pres_logo = $header_logo;
+			}
+		}
+
 		$facts = array();
 		if ( '' !== $best_time ) {
 			$facts[] = array( 'label' => 'BEST TIME TO VISIT', 'value' => $best_time );
