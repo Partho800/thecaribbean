@@ -1423,7 +1423,8 @@ body.guru-seeker-plus-checkout #payment #place_order {
 }
 
 .guru-isl-events-title {
-	font-size: 32px;
+	font-size: 42px !important;
+	line-height: 1.15 !important;
 	font-weight: 400;
 	color: #0f172a;
 	margin: 4px 0 0;

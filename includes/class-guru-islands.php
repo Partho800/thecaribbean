@@ -425,7 +425,8 @@ class Guru_Engine_Islands {
 								<input type="text" name="ev_month[]" placeholder="MON" value="<?php echo esc_attr( isset( $ev['month'] ) ? $ev['month'] : '' ); ?>" />
 								<input type="text" name="ev_title[]" placeholder="Event Name" value="<?php echo esc_attr( isset( $ev['title'] ) ? $ev['title'] : '' ); ?>" />
 								<input type="text" name="ev_venue[]" placeholder="Venue · Town" value="<?php echo esc_attr( isset( $ev['venue'] ) ? $ev['venue'] : '' ); ?>" />
-								<input type="text" name="ev_url[]" placeholder="Tickets URL" value="<?php echo esc_attr( isset( $ev['url'] ) ? $ev['url'] : '' ); ?>" />
+								<?php $ev_lbl = isset( $ev['label'] ) ? $ev['label'] : 'TICKETS'; ?>
+								<input type="text" name="ev_label[]" placeholder="Tickets Text (e.g. TICKETS)" value="<?php echo esc_attr( $ev_lbl ); ?>" />
 								<button type="button" class="button guru-admin-ev-remove">&times;</button>
 							</div>
 						<?php endforeach; ?>
@@ -557,7 +558,7 @@ class Guru_Engine_Islands {
 					+ '<input type="text" name="ev_month[]" placeholder="MON" />'
 					+ '<input type="text" name="ev_title[]" placeholder="Event Name" />'
 					+ '<input type="text" name="ev_venue[]" placeholder="Venue · Town" />'
-					+ '<input type="text" name="ev_url[]" placeholder="Tickets URL" />'
+					+ '<input type="text" name="ev_label[]" placeholder="Tickets Text (e.g. TICKETS)" value="TICKETS" />'
 					+ '<button type="button" class="button guru-admin-ev-remove">&times;</button>'
 					+ '</div>';
 				$('#guru_island_events_rows').append(row);
@@ -662,19 +663,20 @@ class Guru_Engine_Islands {
 				$ev_months = isset( $_POST['ev_month'] ) && is_array( $_POST['ev_month'] ) ? wp_unslash( $_POST['ev_month'] ) : array();
 				$ev_titles = isset( $_POST['ev_title'] ) && is_array( $_POST['ev_title'] ) ? wp_unslash( $_POST['ev_title'] ) : array();
 				$ev_venues = isset( $_POST['ev_venue'] ) && is_array( $_POST['ev_venue'] ) ? wp_unslash( $_POST['ev_venue'] ) : array();
-				$ev_urls   = isset( $_POST['ev_url'] ) && is_array( $_POST['ev_url'] ) ? wp_unslash( $_POST['ev_url'] ) : array();
+				$ev_labels = isset( $_POST['ev_label'] ) && is_array( $_POST['ev_label'] ) ? wp_unslash( $_POST['ev_label'] ) : array();
 				$events    = array();
 				foreach ( $ev_titles as $idx => $ev_t ) {
 					$ev_t = sanitize_text_field( $ev_t );
 					if ( '' === $ev_t ) {
 						continue;
 					}
+					$lbl      = isset( $ev_labels[ $idx ] ) ? sanitize_text_field( $ev_labels[ $idx ] ) : '';
 					$events[] = array(
 						'day'   => sanitize_text_field( isset( $ev_days[ $idx ] ) ? $ev_days[ $idx ] : '00' ),
 						'month' => strtoupper( sanitize_text_field( isset( $ev_months[ $idx ] ) ? $ev_months[ $idx ] : 'MON' ) ),
 						'title' => $ev_t,
 						'venue' => sanitize_text_field( isset( $ev_venues[ $idx ] ) ? $ev_venues[ $idx ] : '' ),
-						'url'   => esc_url_raw( isset( $ev_urls[ $idx ] ) ? $ev_urls[ $idx ] : '' ),
+						'label' => $lbl !== '' ? $lbl : 'TICKETS',
 					);
 				}
 				update_post_meta( $pid, '_guru_island_events', $events );
@@ -1015,7 +1017,8 @@ class Guru_Engine_Islands {
 											<div class="guru-isl-ev-venue"><?php echo esc_html( $ev['venue'] ); ?></div>
 										<?php endif; ?>
 									</div>
-									<a href="<?php echo esc_url( ! empty( $ev['url'] ) ? $ev['url'] : '#' ); ?>" class="guru-isl-ev-ticket-link">TICKETS</a>
+									<?php $ev_ticket_label = isset( $ev['label'] ) && '' !== trim( $ev['label'] ) ? $ev['label'] : 'TICKETS'; ?>
+									<span class="guru-isl-ev-ticket-link"><?php echo esc_html( strtoupper( $ev_ticket_label ) ); ?></span>
 								</div>
 							<?php endforeach; ?>
 						</div>
