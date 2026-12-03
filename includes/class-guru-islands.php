@@ -25,6 +25,7 @@ class Guru_Engine_Islands {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_media' ) );
 		add_action( 'admin_post_guru_save_island', array( __CLASS__, 'handle_admin_save' ) );
 		add_action( 'admin_post_guru_delete_island', array( __CLASS__, 'handle_admin_delete' ) );
+		add_action( 'admin_post_guru_save_island_arrow_style', array( __CLASS__, 'handle_admin_save_arrow_style' ) );
 		add_shortcode( 'guru_explore_islands', array( __CLASS__, 'render_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'filter_single_island_content' ) );
 	}
@@ -448,6 +449,21 @@ class Guru_Engine_Islands {
 				<hr class="wp-header-end" />
 				<p>Use shortcode <code>[guru_explore_islands]</code> on any page to display the 4-card horizontal carousel.</p>
 
+				<?php $cur_arrow_style = (string) get_option( 'guru_island_arrow_style', 'style-1' ); ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="background:#fff; border:1px solid #ccd0d4; padding:12px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:12px 0 18px;">
+					<input type="hidden" name="action" value="guru_save_island_arrow_style" />
+					<?php wp_nonce_field( 'guru_save_island_arrow_style' ); ?>
+					<label for="guru_island_arrow_style" style="font-weight:600;">Carousel Arrow Style:</label>
+					<select id="guru_island_arrow_style" name="arrow_style">
+						<option value="style-1" <?php selected( $cur_arrow_style, 'style-1' ); ?>>Style 1 — Minimal Bordered Outside (Left &amp; Right)</option>
+						<option value="style-2" <?php selected( $cur_arrow_style, 'style-2' ); ?>>Style 2 — Top-Right Editorial Pair</option>
+						<option value="style-3" <?php selected( $cur_arrow_style, 'style-3' ); ?>>Style 3 — Bottom-Center Editorial Pair</option>
+						<option value="style-4" <?php selected( $cur_arrow_style, 'style-4' ); ?>>Style 4 — Floating White Glass (Inside Edges)</option>
+						<option value="style-5" <?php selected( $cur_arrow_style, 'style-5' ); ?>>Style 5 — Clean Ghost Arrows (No Box, Outside)</option>
+					</select>
+					<button type="submit" class="button button-primary">Save Arrow Style</button>
+				</form>
+
 				<h2 style="margin-top:16px;">Active Islands (<?php echo count( $islands ); ?>)</h2>
 			<table class="widefat striped">
 				<thead>
@@ -733,6 +749,26 @@ class Guru_Engine_Islands {
 	}
 
 	/**
+	 * Saves the selected carousel arrow style from WP Admin > Guru Engine > Islands.
+	 */
+	public static function handle_admin_save_arrow_style() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		check_admin_referer( 'guru_save_island_arrow_style' );
+
+		$allowed = array( 'style-1', 'style-2', 'style-3', 'style-4', 'style-5' );
+		$style   = isset( $_POST['arrow_style'] ) ? sanitize_key( wp_unslash( $_POST['arrow_style'] ) ) : 'style-1';
+		if ( ! in_array( $style, $allowed, true ) ) {
+			$style = 'style-1';
+		}
+		update_option( 'guru_island_arrow_style', $style );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-islands' ) );
+		exit;
+	}
+
+	/**
 	 * Returns inline SVG illustration matching the editorial navy & mist aesthetic.
 	 *
 	 * @param string $art Artwork key.
@@ -774,13 +810,17 @@ class Guru_Engine_Islands {
 			return '';
 		}
 
-		$uid = wp_unique_id( 'guru-islands-' );
+		$uid         = wp_unique_id( 'guru-islands-' );
+		$arrow_style = (string) get_option( 'guru_island_arrow_style', 'style-1' );
+		if ( ! in_array( $arrow_style, array( 'style-1', 'style-2', 'style-3', 'style-4', 'style-5' ), true ) ) {
+			$arrow_style = 'style-1';
+		}
 		ob_start();
 		?>
 		<section class="guru-isl-section" id="<?php echo esc_attr( $uid ); ?>">
-			<div class="guru-isl-carousel-wrap">
+			<div class="guru-isl-carousel-wrap is-arrow-<?php echo esc_attr( $arrow_style ); ?>">
 				<button type="button" class="guru-isl-nav-btn is-prev" aria-label="Previous islands">
-					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
 				</button>
 				<div class="guru-isl-track" role="region" aria-label="Explore by island">
 					<?php foreach ( $islands as $isl ) : ?>
