@@ -1206,7 +1206,7 @@ body.guru-seeker-plus-checkout #payment #place_order {
 
 .guru-isl-card {
 	position: relative;
-	flex: 0 0 calc((100% - 48px) / 4);
+	flex: 0 0 calc((100% - 54px) / 4.22);
 	aspect-ratio: 3 / 4;
 	overflow: hidden;
 	display: block;
