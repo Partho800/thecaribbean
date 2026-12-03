@@ -318,7 +318,7 @@ class Guru_Engine_Islands {
 				<a href="<?php echo esc_url( $list_url ); ?>" class="page-title-action">&larr; Back to Islands</a>
 				<hr class="wp-header-end" />
 
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="background:#fff; border:1px solid #ccd0d4; padding:16px; max-width:860px; display:grid; gap:10px; margin-top:16px;">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="background:#fff; border:1px solid #ccd0d4; padding:20px; width:100%; max-width:100%; box-sizing:border-box; display:grid; gap:12px; margin-top:16px;">
 				<input type="hidden" name="action" value="guru_save_island" />
 				<?php wp_nonce_field( 'guru_save_island' ); ?>
 				<?php if ( $edit_post ) : ?>
