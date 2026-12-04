@@ -980,13 +980,6 @@ class Guru_Engine_Islands {
 			<?php endif; ?>
 			<div class="guru-isl-hero-overlay" aria-hidden="true"></div>
 			<div class="guru-isl-hero-inner">
-				<nav class="guru-isl-breadcrumb" aria-label="Breadcrumb">
-					<a href="<?php echo esc_url( home_url( '/' ) ); ?>">HOME</a>
-					<span>/</span>
-					<a href="<?php echo esc_url( home_url( '/' ) ); ?>">ISLANDS</a>
-					<span>/</span>
-					<span><?php echo esc_html( strtoupper( $title ) ); ?></span>
-				</nav>
 				<h1 class="guru-isl-hero-title"><?php echo esc_html( $title ); ?></h1>
 				<?php if ( '' !== $pres_logo || '' !== $pres_name ) : ?>
 					<div class="guru-isl-presented-box">
