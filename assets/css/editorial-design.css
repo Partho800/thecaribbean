@@ -1365,7 +1365,7 @@ body.guru-seeker-plus-checkout #payment #place_order {
 .guru-isl-hero {
 	position: relative;
 	width: 100%;
-	min-height: 85vh;
+	min-height: 100vh;
 	display: flex;
 	align-items: flex-end;
 	overflow: hidden;
@@ -1431,7 +1431,7 @@ body.guru-seeker-plus-checkout #payment #place_order {
 
 @media (max-width: 767px) {
 	.guru-isl-hero {
-		min-height: 85vh;
+		min-height: 100vh;
 	}
 	.guru-isl-hero-title {
 		font-size: 38px;
