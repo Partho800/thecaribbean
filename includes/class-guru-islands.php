@@ -25,6 +25,8 @@ class Guru_Engine_Islands {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_media' ) );
 		add_action( 'admin_post_guru_save_island', array( __CLASS__, 'handle_admin_save' ) );
 		add_action( 'admin_post_guru_delete_island', array( __CLASS__, 'handle_admin_delete' ) );
+		add_action( 'admin_post_guru_bulk_delete_islands', array( __CLASS__, 'handle_admin_bulk_delete' ) );
+		add_action( 'wp_ajax_guru_reorder_islands', array( __CLASS__, 'ajax_reorder_islands' ) );
 		add_action( 'admin_post_guru_save_island_arrow_style', array( __CLASS__, 'handle_admin_save_arrow_style' ) );
 		add_shortcode( 'guru_explore_islands', array( __CLASS__, 'render_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'filter_single_island_content' ) );
@@ -269,6 +271,7 @@ class Guru_Engine_Islands {
 	public static function enqueue_admin_media( $hook_suffix ) {
 		if ( false !== strpos( (string) $hook_suffix, 'guru-engine-islands' ) ) {
 			wp_enqueue_media();
+			wp_enqueue_script( 'jquery-ui-sortable' );
 		}
 	}
 
@@ -464,52 +467,75 @@ class Guru_Engine_Islands {
 					<button type="submit" class="button button-primary">Save Arrow Style</button>
 				</form>
 
-				<h2 style="margin-top:16px;">Active Islands (<?php echo count( $islands ); ?>)</h2>
-			<table class="widefat striped">
-				<thead>
-					<tr>
-						<th>Order</th>
-						<th>Island Name</th>
-						<th>Details Page URL</th>
-						<th>Artwork / Image</th>
-						<th>Action</th>
-					</tr>
-				</thead>
-				<tbody>
-					<?php if ( empty( $islands ) ) : ?>
-						<tr><td colspan="5">No islands found.</td></tr>
-					<?php else : ?>
-						<?php foreach ( $islands as $isl ) : ?>
-							<?php
-							$img_url  = (string) get_post_meta( $isl->ID, '_guru_island_image', true );
-							$art      = (string) get_post_meta( $isl->ID, '_guru_island_art', true );
-							$edit_url = add_query_arg(
-								array(
-									'page'        => 'guru-engine-islands',
-									'edit_island' => (int) $isl->ID,
-								),
-								admin_url( 'admin.php' )
-							);
-							?>
+				<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px; margin-bottom:8px;">
+					<h2 style="margin:0;">Active Islands (<?php echo count( $islands ); ?>) <span id="guru-isl-reorder-status" style="font-size:12px; font-weight:400; color:#059669; margin-left:8px;"></span></h2>
+					<span style="font-size:12px; color:#64748b;">Drag rows using <strong>&#9776;</strong> to reorder.</span>
+				</div>
+
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="guru-isl-bulk-form">
+					<input type="hidden" name="action" value="guru_bulk_delete_islands" />
+					<?php wp_nonce_field( 'guru_bulk_delete_islands' ); ?>
+
+					<div style="margin-bottom:8px; display:flex; align-items:center; gap:8px;">
+						<button type="submit" class="button" onclick="return confirm('Delete all selected islands?');">Delete Selected</button>
+					</div>
+
+					<table class="widefat striped">
+						<thead>
 							<tr>
-								<td><?php echo (int) $isl->menu_order; ?></td>
-								<td><strong><?php echo esc_html( $isl->post_title ); ?></strong></td>
-								<td><a href="<?php echo esc_url( get_permalink( $isl->ID ) ); ?>" target="_blank"><?php echo esc_html( get_permalink( $isl->ID ) ); ?></a></td>
-								<td><?php echo $img_url ? '<a href="' . esc_url( $img_url ) . '" target="_blank">Custom Image</a>' : 'Illustration (' . esc_html( $art ?: 'peaks' ) . ')'; ?></td>
-								<td>
-									<a href="<?php echo esc_url( $edit_url ); ?>" class="button button-small">Edit</a>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline; margin-left:4px;">
-										<input type="hidden" name="action" value="guru_delete_island" />
-										<input type="hidden" name="island_id" value="<?php echo (int) $isl->ID; ?>" />
-										<?php wp_nonce_field( 'guru_delete_island_' . $isl->ID ); ?>
-										<button type="submit" class="button button-small button-link-delete" onclick="return confirm('Delete this island?');">Delete</button>
-									</form>
-								</td>
+								<th style="width:30px;"><input type="checkbox" id="guru-isl-select-all" title="Select All" /></th>
+								<th style="width:70px;">Order</th>
+								<th>Island Name</th>
+								<th>Details Page URL</th>
+								<th>Artwork / Image</th>
+								<th>Action</th>
 							</tr>
-						<?php endforeach; ?>
-					<?php endif; ?>
-				</tbody>
-			</table>
+						</thead>
+						<tbody id="guru-isl-sortable-body">
+							<?php if ( empty( $islands ) ) : ?>
+								<tr><td colspan="6">No islands found.</td></tr>
+							<?php else : ?>
+								<?php foreach ( $islands as $idx => $isl ) : ?>
+									<?php
+									$img_url  = (string) get_post_meta( $isl->ID, '_guru_island_image', true );
+									$art      = (string) get_post_meta( $isl->ID, '_guru_island_art', true );
+									$edit_url = add_query_arg(
+										array(
+											'page'        => 'guru-engine-islands',
+											'edit_island' => (int) $isl->ID,
+										),
+										admin_url( 'admin.php' )
+									);
+									$del_url  = wp_nonce_url(
+										add_query_arg(
+											array(
+												'action'    => 'guru_delete_island',
+												'island_id' => (int) $isl->ID,
+											),
+											admin_url( 'admin-post.php' )
+										),
+										'guru_delete_island_' . $isl->ID
+									);
+									?>
+									<tr data-island-id="<?php echo (int) $isl->ID; ?>">
+										<td><input type="checkbox" class="guru-isl-row-cb" name="island_ids[]" value="<?php echo (int) $isl->ID; ?>" /></td>
+										<td>
+											<span class="guru-isl-drag-handle" title="Drag to reorder" style="cursor:grab; color:#64748b; margin-right:6px; font-size:14px;">&#9776;</span>
+											<span class="guru-isl-order-num"><?php echo (int) ( $idx + 1 ); ?></span>
+										</td>
+										<td><strong><?php echo esc_html( $isl->post_title ); ?></strong></td>
+										<td><a href="<?php echo esc_url( get_permalink( $isl->ID ) ); ?>" target="_blank"><?php echo esc_html( get_permalink( $isl->ID ) ); ?></a></td>
+										<td><?php echo $img_url ? '<a href="' . esc_url( $img_url ) . '" target="_blank">Custom Image</a>' : 'Illustration (' . esc_html( $art ?: 'peaks' ) . ')'; ?></td>
+										<td>
+											<a href="<?php echo esc_url( $edit_url ); ?>" class="button button-small">Edit</a>
+											<a href="<?php echo esc_url( $del_url ); ?>" class="button button-small button-link-delete" style="margin-left:4px;" onclick="return confirm('Delete this island?');">Delete</a>
+										</td>
+									</tr>
+								<?php endforeach; ?>
+							<?php endif; ?>
+						</tbody>
+					</table>
+				</form>
 			<?php endif; ?>
 		</div>
 		<script>
@@ -639,6 +665,46 @@ class Guru_Engine_Islands {
 				$('#guru_island_presented_logo_preview').attr('src', '').hide();
 				$(this).hide();
 			});
+
+			// Select All checkbox for Active Islands table.
+			$('#guru-isl-select-all').on('change', function() {
+				$('.guru-isl-row-cb').prop('checked', $(this).prop('checked'));
+			});
+			$(document).on('change', '.guru-isl-row-cb', function() {
+				var total = $('.guru-isl-row-cb').length;
+				var checked = $('.guru-isl-row-cb:checked').length;
+				$('#guru-isl-select-all').prop('checked', total > 0 && total === checked);
+			});
+
+			// Drag & Drop sorting for Active Islands table.
+			if ($.fn.sortable && $('#guru-isl-sortable-body').length) {
+				var reorderNonce = <?php echo wp_json_encode( wp_create_nonce( 'guru_reorder_islands' ) ); ?>;
+				$('#guru-isl-sortable-body').sortable({
+					handle: '.guru-isl-drag-handle',
+					axis: 'y',
+					cursor: 'grabbing',
+					update: function() {
+						var orderIds = [];
+						$('#guru-isl-sortable-body tr[data-island-id]').each(function(idx) {
+							orderIds.push($(this).attr('data-island-id'));
+							$(this).find('.guru-isl-order-num').text(idx + 1);
+						});
+						$('#guru-isl-reorder-status').text('Saving...');
+						$.post(ajaxurl, {
+							action: 'guru_reorder_islands',
+							nonce: reorderNonce,
+							order: orderIds
+						}, function(res) {
+							if (res && res.success) {
+								$('#guru-isl-reorder-status').text('Order saved!');
+								setTimeout(function() { $('#guru-isl-reorder-status').text(''); }, 2000);
+							} else {
+								$('#guru-isl-reorder-status').text('Failed to save order.');
+							}
+						});
+					}
+				});
+			}
 		});
 		</script>
 		<?php
@@ -737,7 +803,7 @@ class Guru_Engine_Islands {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'Unauthorized' );
 		}
-		$island_id = isset( $_POST['island_id'] ) ? absint( $_POST['island_id'] ) : 0;
+		$island_id = isset( $_REQUEST['island_id'] ) ? absint( $_REQUEST['island_id'] ) : 0;
 		check_admin_referer( 'guru_delete_island_' . $island_id );
 
 		if ( $island_id > 0 && self::CPT_SLUG === get_post_type( $island_id ) ) {
@@ -746,6 +812,50 @@ class Guru_Engine_Islands {
 
 		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-islands' ) );
 		exit;
+	}
+
+	/**
+	 * Handles bulk deleting selected islands from WP Admin.
+	 */
+	public static function handle_admin_bulk_delete() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Unauthorized' );
+		}
+		check_admin_referer( 'guru_bulk_delete_islands' );
+
+		$ids = isset( $_POST['island_ids'] ) && is_array( $_POST['island_ids'] ) ? array_map( 'absint', wp_unslash( $_POST['island_ids'] ) ) : array();
+		foreach ( $ids as $island_id ) {
+			if ( $island_id > 0 && self::CPT_SLUG === get_post_type( $island_id ) ) {
+				wp_delete_post( $island_id, true );
+			}
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-islands' ) );
+		exit;
+	}
+
+	/**
+	 * AJAX handler: persists drag-and-drop island menu_order.
+	 */
+	public static function ajax_reorder_islands() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => 'Unauthorized' ), 403 );
+		}
+		check_ajax_referer( 'guru_reorder_islands', 'nonce' );
+
+		$order = isset( $_POST['order'] ) && is_array( $_POST['order'] ) ? array_map( 'absint', wp_unslash( $_POST['order'] ) ) : array();
+		foreach ( $order as $pos => $island_id ) {
+			if ( $island_id > 0 && self::CPT_SLUG === get_post_type( $island_id ) ) {
+				wp_update_post(
+					array(
+						'ID'         => $island_id,
+						'menu_order' => (int) ( $pos + 1 ),
+					)
+				);
+			}
+		}
+
+		wp_send_json_success();
 	}
 
 	/**
