@@ -31,6 +31,8 @@ class Guru_Engine_Islands {
 		add_shortcode( 'guru_explore_islands', array( __CLASS__, 'render_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'filter_single_island_content' ) );
 		add_action( 'pre_get_posts', array( __CLASS__, 'filter_explore_by_handpicked' ) );
+		add_filter( 'mylisting/get-preview-card-cache', array( __CLASS__, 'inject_recommendation_badge_in_cache' ), 10, 2 );
+		add_action( 'wp_footer', array( __CLASS__, 'render_recommendation_badges_assets' ), 30 );
 	}
 
 	/**
@@ -1650,5 +1652,199 @@ class Guru_Engine_Islands {
 		} else {
 			$query->set( 'post__in', array( 0 ) );
 		}
+	}
+
+	/**
+	 * Builds a map of listing_id => "Recommended by [Authority]" across all islands
+	 * (covering Stay, Dine, Experiences, Property selections and official Calendar Events).
+	 *
+	 * @return array<int, string>
+	 */
+	public static function get_recommended_listings_map() {
+		static $cache = null;
+		if ( null !== $cache ) {
+			return $cache;
+		}
+
+		$cache   = array();
+		$islands = get_posts(
+			array(
+				'post_type'      => self::CPT_SLUG,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'orderby'        => 'menu_order title',
+				'order'          => 'ASC',
+			)
+		);
+
+		$meta_keys = array(
+			'_guru_island_selected_stay',
+			'_guru_island_selected_dine',
+			'_guru_island_selected_experiences',
+			'_guru_island_selected_property',
+		);
+
+		foreach ( $islands as $island ) {
+			$pres_name = trim( (string) get_post_meta( $island->ID, '_guru_island_presented_name', true ) );
+			if ( '' === $pres_name ) {
+				$pres_name = $island->post_title . ' Tourism Authority';
+			}
+			$pres_name = trim( html_entity_decode( $pres_name, ENT_QUOTES, 'UTF-8' ) );
+			$label     = 'Recommended by ' . ( 0 === stripos( $pres_name, 'the ' ) ? $pres_name : 'the ' . $pres_name );
+
+			foreach ( $meta_keys as $mk ) {
+				$ids = get_post_meta( $island->ID, $mk, true );
+				if ( is_array( $ids ) ) {
+					foreach ( $ids as $lid ) {
+						$lid = absint( $lid );
+						if ( $lid > 0 && ! isset( $cache[ $lid ] ) ) {
+							$cache[ $lid ] = $label;
+						}
+					}
+				}
+			}
+
+			$events = get_post_meta( $island->ID, '_guru_island_events', true );
+			if ( is_array( $events ) ) {
+				foreach ( $events as $ev ) {
+					$lid = ! empty( $ev['listing_id'] ) ? absint( $ev['listing_id'] ) : 0;
+					if ( $lid > 0 && ! isset( $cache[ $lid ] ) ) {
+						$cache[ $lid ] = $label;
+					}
+				}
+			}
+		}
+
+		return $cache;
+	}
+
+	/**
+	 * Injects the Tourism Authority recommendation badge into cached preview cards.
+	 *
+	 * @param string $html       Cached card HTML.
+	 * @param int    $listing_id Listing ID.
+	 * @return string
+	 */
+	public static function inject_recommendation_badge_in_cache( $html, $listing_id ) {
+		$map = self::get_recommended_listings_map();
+		$lid = absint( $listing_id );
+		if ( ! $lid || empty( $map[ $lid ] ) || false !== strpos( $html, 'guru-ta-rec-badge' ) ) {
+			return $html;
+		}
+
+		$label = esc_html( $map[ $lid ] );
+		$badge = '<div class="guru-ta-rec-badge" title="' . esc_attr( $map[ $lid ] ) . '">'
+			. '<span class="guru-ta-rec-icon" aria-hidden="true">&#10003;</span>'
+			. '<span class="guru-ta-rec-text">' . $label . '</span>'
+			. '</div>';
+
+		$replaced = preg_replace( '/(<h4\b[^>]*class="[^"]*listing-preview-title[^"]*"[^>]*>)/i', $badge . '$1', $html, 1 );
+		return is_string( $replaced ) && '' !== $replaced ? $replaced : $html;
+	}
+
+	/**
+	 * Outputs CSS and lightweight JS observer so recommended listings show their
+	 * Tourism Authority badge on /explore/ (SSR, AJAX, cached, or uncached).
+	 */
+	public static function render_recommendation_badges_assets() {
+		if ( is_admin() ) {
+			return;
+		}
+
+		$map = self::get_recommended_listings_map();
+		if ( empty( $map ) ) {
+			return;
+		}
+		?>
+		<style id="guru-ta-rec-badge-css">
+			.guru-ta-rec-badge {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				background: #13266E;
+				color: #ffffff;
+				font-size: 10px;
+				font-weight: 600;
+				line-height: 1.3;
+				letter-spacing: 0.04em;
+				padding: 4px 8px;
+				margin-bottom: 8px;
+				border-radius: 0;
+				max-width: 100%;
+				box-shadow: 0 2px 6px rgba(19, 38, 110, 0.25);
+			}
+			.guru-ta-rec-icon {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 13px;
+				height: 13px;
+				background: rgba(255, 255, 255, 0.2);
+				color: #ffffff;
+				font-size: 9px;
+				flex-shrink: 0;
+			}
+			.guru-ta-rec-text {
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+		</style>
+		<script id="guru-ta-rec-badge-js">
+			(function () {
+				var map = <?php echo wp_json_encode( $map ); ?>;
+				if (!map) return;
+
+				function applyBadges(root) {
+					var cards = (root || document).querySelectorAll('.listing-preview[data-id^="listing-id-"]');
+					for (var i = 0; i < cards.length; i++) {
+						var card = cards[i];
+						if (card.querySelector('.guru-ta-rec-badge')) continue;
+						var rawId = card.getAttribute('data-id') || '';
+						var id = rawId.replace('listing-id-', '');
+						if (!map[id]) continue;
+
+						var titleEl = card.querySelector('.listing-preview-title');
+						if (!titleEl || !titleEl.parentNode) continue;
+
+						var badge = document.createElement('div');
+						badge.className = 'guru-ta-rec-badge';
+						badge.setAttribute('title', map[id]);
+
+						var icon = document.createElement('span');
+						icon.className = 'guru-ta-rec-icon';
+						icon.setAttribute('aria-hidden', 'true');
+						icon.innerHTML = '&#10003;';
+
+						var text = document.createElement('span');
+						text.className = 'guru-ta-rec-text';
+						text.textContent = map[id];
+
+						badge.appendChild(icon);
+						badge.appendChild(text);
+						titleEl.parentNode.insertBefore(badge, titleEl);
+					}
+				}
+
+				if (document.readyState === 'loading') {
+					document.addEventListener('DOMContentLoaded', function () { applyBadges(document); });
+				} else {
+					applyBadges(document);
+				}
+
+				if (window.MutationObserver && document.body) {
+					var observer = new MutationObserver(function (mutations) {
+						for (var i = 0; i < mutations.length; i++) {
+							if (mutations[i].addedNodes && mutations[i].addedNodes.length) {
+								applyBadges(document);
+								break;
+							}
+						}
+					});
+					observer.observe(document.body, { childList: true, subtree: true });
+				}
+			})();
+		</script>
+		<?php
 	}
 }

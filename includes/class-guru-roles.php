@@ -814,25 +814,11 @@ class Guru_Engine_Roles {
 	 * Renders the Trips tab (Seeker Plus & Administrator).
 	 */
 	public static function render_trips_tab() {
-		if ( ! is_user_logged_in() ) {
+		if ( class_exists( 'Guru_Engine_Trips' ) ) {
+			Guru_Engine_Trips::render_account_trips_tab();
 			return;
 		}
-		$tier = self::get_user_tier();
-		if ( ! current_user_can( 'manage_options' ) && 'seeker_plus' !== $tier ) {
-			echo '<p>Trips are available exclusively to Seeker Plus members.</p>';
-			return;
-		}
-		?>
-		<div class="guru-trips-portal" style="background:#ffffff; padding:24px; border:1px solid #e2e8f0;">
-			<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-				<div>
-					<h3 style="margin:0; color:#13266E;">My Trips</h3>
-					<p style="margin:4px 0 0; color:#64748b; font-size:13px;">Plan your Caribbean itineraries, save offerings, and track estimated spend.</p>
-				</div>
-			</div>
-			<p style="color:#475569; margin:0;">Your trip planner will appear here once configured.</p>
-		</div>
-		<?php
+		echo '<p>Your trip planner will appear here once configured.</p>';
 	}
 
 	/**

@@ -239,6 +239,8 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-woocommerce.php'
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-frontend.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-rewards.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-islands.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-magazine.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-guru-trips.php';
 
 Guru_Engine_DB::init();
 Guru_Engine_Roles::init();
@@ -248,6 +250,8 @@ Guru_Engine_WooCommerce::init();
 Guru_Engine_Frontend::init();
 Guru_Engine_Rewards::init();
 Guru_Engine_Islands::init();
+Guru_Engine_Magazine::init();
+Guru_Engine_Trips::init();
 
 register_activation_hook( __FILE__, function () {
 	Guru_Engine_DB::create_tables();
