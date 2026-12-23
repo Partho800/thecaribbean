@@ -23,6 +23,12 @@ class Guru_Engine_Admin {
 		add_action( 'personal_options_update', array( __CLASS__, 'save_user_profile_fields' ) );
 		add_action( 'edit_user_profile_update', array( __CLASS__, 'save_user_profile_fields' ) );
 
+		add_filter( 'manage_users_columns', array( __CLASS__, 'add_users_columns' ) );
+		add_filter( 'manage_users_custom_column', array( __CLASS__, 'render_users_custom_column' ), 10, 3 );
+		add_action( 'restrict_manage_users', array( __CLASS__, 'render_users_tier_filter' ) );
+		add_action( 'pre_get_users', array( __CLASS__, 'filter_users_by_tier' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_user_profile_assets' ) );
+
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ) );
 		add_action( 'admin_post_guru_export_payouts_csv', array( __CLASS__, 'handle_export_csv' ) );
 		add_action( 'admin_post_guru_mark_batch_paid', array( __CLASS__, 'handle_mark_batch_paid' ) );
@@ -291,6 +297,155 @@ class Guru_Engine_Admin {
 	}
 
 	/**
+	 * Enqueues QR code library on WP User Profile edit screens.
+	 *
+	 * @param string $hook Current admin page hook.
+	 */
+	public static function enqueue_user_profile_assets( $hook ) {
+		if ( ! in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) ) {
+			return;
+		}
+		$qr_rel = 'assets/js/jquery.qrcode.min.js';
+		$qr_abs = dirname( __DIR__ ) . '/' . $qr_rel;
+		if ( file_exists( $qr_abs ) ) {
+			wp_enqueue_script(
+				'guru-jquery-qrcode',
+				plugins_url( $qr_rel, __DIR__ ),
+				array( 'jquery' ),
+				(string) filemtime( $qr_abs ),
+				true
+			);
+		}
+	}
+
+	/**
+	 * Adds Membership Status, Blue Card, Expiry, and Guru Points columns to Users -> All Users.
+	 *
+	 * @param array $columns Existing columns.
+	 * @return array
+	 */
+	public static function add_users_columns( $columns ) {
+		$columns['guru_membership'] = 'Membership Status';
+		$columns['guru_blue_card']  = 'Blue Card';
+		$columns['guru_expiry']     = 'Expiry';
+		$columns['guru_points']     = 'Guru Points';
+		return $columns;
+	}
+
+	/**
+	 * Renders custom column values on Users -> All Users.
+	 *
+	 * @param string $output      Existing output.
+	 * @param string $column_name Column key.
+	 * @param int    $user_id     User ID.
+	 * @return string
+	 */
+	public static function render_users_custom_column( $output, $column_name, $user_id ) {
+		if ( 'guru_membership' === $column_name ) {
+			$tier   = class_exists( 'Guru_Engine_Roles' ) ? Guru_Engine_Roles::get_user_tier( $user_id ) : '';
+			$status = (string) get_user_meta( $user_id, '_guru_explorer_status', true );
+			$label  = class_exists( 'Guru_Engine_Roles' ) ? Guru_Engine_Roles::get_tier_label( $tier ) : 'User';
+
+			if ( 'active' === $status ) {
+				return '<span style="display:inline-block;padding:2px 8px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;font-weight:600;font-size:11px;">' . esc_html( $label . ' · Active' ) . '</span>';
+			}
+			if ( in_array( $status, array( 'expired', 'cancelled' ), true ) ) {
+				return '<span style="display:inline-block;padding:2px 8px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-weight:600;font-size:11px;">' . esc_html( $label . ' · ' . ucfirst( $status ) ) . '</span>';
+			}
+			return '<span style="color:#475569;font-size:12px;">' . esc_html( $label ) . '</span>';
+		}
+
+		if ( 'guru_blue_card' === $column_name ) {
+			$code        = (string) get_user_meta( $user_id, '_guru_card_code', true );
+			$card_status = (string) get_user_meta( $user_id, '_guru_card_status', true );
+			if ( '' === $code ) {
+				return '&mdash;';
+			}
+			$badge = ( $card_status && 'active' !== $card_status )
+				? ' <span style="color:#b45309;font-size:11px;">(' . esc_html( str_replace( '_', ' ', $card_status ) ) . ')</span>'
+				: '';
+			return '<code>' . esc_html( $code ) . '</code>' . $badge;
+		}
+
+		if ( 'guru_expiry' === $column_name ) {
+			$expiry = (string) get_user_meta( $user_id, '_guru_subscription_expiry', true );
+			if ( '' === $expiry ) {
+				return '&mdash;';
+			}
+			$ts = strtotime( $expiry );
+			return $ts ? esc_html( date_i18n( 'Y-m-d', $ts ) ) : esc_html( $expiry );
+		}
+
+		if ( 'guru_points' === $column_name ) {
+			$pts = (int) get_user_meta( $user_id, '_guru_points_balance', true );
+			return '<strong>' . number_format( $pts ) . '</strong> pts';
+		}
+
+		return $output;
+	}
+
+	/**
+	 * Renders Tier / Seeker Plus filter dropdown on Users -> All Users.
+	 *
+	 * @param string $which Top or bottom table nav.
+	 */
+	public static function render_users_tier_filter( $which ) {
+		if ( 'top' !== $which ) {
+			return;
+		}
+		$selected = isset( $_GET['guru_tier_filter'] ) ? sanitize_key( wp_unslash( $_GET['guru_tier_filter'] ) ) : '';
+		?>
+		<label class="screen-reader-text" for="guru_tier_filter">Filter by Membership</label>
+		<select name="guru_tier_filter" id="guru_tier_filter" style="float:none;margin-left:6px;">
+			<option value="">All Memberships</option>
+			<option value="seeker_plus_active" <?php selected( $selected, 'seeker_plus_active' ); ?>>Seeker Plus (Active)</option>
+			<option value="seeker_plus" <?php selected( $selected, 'seeker_plus' ); ?>>Seeker Plus (Role)</option>
+			<option value="seeker" <?php selected( $selected, 'seeker' ); ?>>Seeker (Free)</option>
+			<option value="guru_partner" <?php selected( $selected, 'guru_partner' ); ?>>Guru Partner</option>
+			<option value="expired_cancelled" <?php selected( $selected, 'expired_cancelled' ); ?>>Expired / Cancelled</option>
+		</select>
+		<?php
+		submit_button( 'Filter Tier', '', 'guru_tier_submit', false );
+	}
+
+	/**
+	 * Applies Tier / Seeker Plus filter to Users -> All Users query.
+	 *
+	 * @param WP_User_Query $query User query.
+	 */
+	public static function filter_users_by_tier( $query ) {
+		global $pagenow;
+		if ( ! is_admin() || 'users.php' !== $pagenow || empty( $_GET['guru_tier_filter'] ) ) {
+			return;
+		}
+		$filter = sanitize_key( wp_unslash( $_GET['guru_tier_filter'] ) );
+		if ( 'seeker_plus_active' === $filter ) {
+			$query->set(
+				'meta_query',
+				array(
+					array(
+						'key'   => '_guru_explorer_status',
+						'value' => 'active',
+					),
+				)
+			);
+		} elseif ( in_array( $filter, array( 'seeker_plus', 'seeker', 'guru_partner' ), true ) ) {
+			$query->set( 'role', $filter );
+		} elseif ( 'expired_cancelled' === $filter ) {
+			$query->set(
+				'meta_query',
+				array(
+					array(
+						'key'     => '_guru_explorer_status',
+						'value'   => array( 'expired', 'cancelled' ),
+						'compare' => 'IN',
+					),
+				)
+			);
+		}
+	}
+
+	/**
 	 * Renders Explorer+ membership, card & points fields on WP User Profile.
 	 *
 	 * @param WP_User $user User object.
@@ -301,16 +456,18 @@ class Guru_Engine_Admin {
 		}
 
 		$explorer_status = get_user_meta( $user->ID, '_guru_explorer_status', true );
+		$activated       = get_user_meta( $user->ID, '_guru_subscription_activated', true );
 		$expiry          = get_user_meta( $user->ID, '_guru_subscription_expiry', true );
 		$card_code       = get_user_meta( $user->ID, '_guru_card_code', true );
 		$card_status     = get_user_meta( $user->ID, '_guru_card_status', true );
 		$points_balance  = (int) get_user_meta( $user->ID, '_guru_points_balance', true );
 		$points_lifetime = (int) get_user_meta( $user->ID, '_guru_points_lifetime', true );
+		$verify_url      = $card_code ? home_url( '/verify/?card=' . rawurlencode( $card_code ) ) : '';
 		?>
-		<h2>Guru Engine — Explorer+ Membership, QR Card &amp; Points</h2>
+		<h2>Guru Engine — Seeker Plus Membership, Blue Card QR &amp; Points</h2>
 		<table class="form-table">
 			<tr>
-				<th><label for="guru_explorer_status">Explorer+ Status</label></th>
+				<th><label for="guru_explorer_status">Membership Status</label></th>
 				<td>
 					<select name="guru_explorer_status" id="guru_explorer_status">
 						<option value="" <?php selected( $explorer_status, '' ); ?>>Free User</option>
@@ -321,27 +478,47 @@ class Guru_Engine_Admin {
 				</td>
 			</tr>
 			<tr>
-				<th><label for="guru_subscription_expiry">Subscription Expiry (YYYY-MM-DD HH:MM:SS)</label></th>
+				<th><label for="guru_subscription_activated">Activation Date (YYYY-MM-DD HH:MM:SS)</label></th>
+				<td>
+					<input type="text" name="guru_subscription_activated" id="guru_subscription_activated" value="<?php echo esc_attr( $activated ); ?>" class="regular-text" placeholder="Auto-filled when Active" />
+				</td>
+			</tr>
+			<tr>
+				<th><label for="guru_subscription_expiry">Expiry Date (YYYY-MM-DD HH:MM:SS)</label></th>
 				<td>
 					<input type="text" name="guru_subscription_expiry" id="guru_subscription_expiry" value="<?php echo esc_attr( $expiry ); ?>" class="regular-text" placeholder="2027-12-31 23:59:59" />
 				</td>
 			</tr>
 			<tr>
-				<th><label for="guru_card_code">Explorer+ Card Code</label></th>
+				<th><label for="guru_card_code">Blue Card Number</label></th>
 				<td>
 					<input type="text" name="guru_card_code" id="guru_card_code" value="<?php echo esc_attr( $card_code ); ?>" class="regular-text" placeholder="CG-849201 (auto-generated if Active &amp; blank)" />
-					<?php if ( ! empty( $card_code ) ) : ?>
-						<p class="description">Verification URL: <a href="<?php echo esc_url( home_url( '/verify/?card=' . rawurlencode( $card_code ) ) ); ?>" target="_blank"><?php echo esc_html( home_url( '/verify/?card=' . $card_code ) ); ?></a></p>
+					<label style="display:inline-flex;align-items:center;gap:6px;margin-left:12px;">
+						<input type="checkbox" name="guru_reissue_card" value="1" />
+						<span>Reissue New Card Code (invalidates old card)</span>
+					</label>
+					<?php if ( $verify_url ) : ?>
+						<p class="description">Verification URL: <a href="<?php echo esc_url( $verify_url ); ?>" target="_blank"><?php echo esc_html( $verify_url ); ?></a></p>
+						<div style="margin-top:10px;display:inline-block;padding:10px;background:#ffffff;border:1px solid #cbd5e1;">
+							<div id="guru-admin-qr-preview"></div>
+						</div>
+						<script>
+						jQuery(function($){
+							if ($.fn.qrcode) {
+								$('#guru-admin-qr-preview').qrcode({ width: 110, height: 110, text: <?php echo wp_json_encode( $verify_url ); ?> });
+							}
+						});
+						</script>
 					<?php endif; ?>
 				</td>
 			</tr>
 			<tr>
-				<th><label for="guru_card_status">Card Status</label></th>
+				<th><label for="guru_card_status">Blue Card Status</label></th>
 				<td>
 					<select name="guru_card_status" id="guru_card_status">
 						<option value="active" <?php selected( $card_status, 'active' ); ?>>Active</option>
 						<option value="lost_reissued" <?php selected( $card_status, 'lost_reissued' ); ?>>Lost / Reissued (Invalidated)</option>
-						<option value="suspended" <?php selected( $card_status, 'suspended' ); ?>>Suspended</option>
+						<option value="suspended" <?php selected( $card_status, 'suspended' ); ?>>Suspended (Invalidated)</option>
 					</select>
 				</td>
 			</tr>
@@ -372,17 +549,24 @@ class Guru_Engine_Admin {
 		}
 
 		$explorer_status = isset( $_POST['guru_explorer_status'] ) ? sanitize_key( wp_unslash( $_POST['guru_explorer_status'] ) ) : '';
+		$activated       = isset( $_POST['guru_subscription_activated'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_subscription_activated'] ) ) : '';
 		$expiry          = isset( $_POST['guru_subscription_expiry'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_subscription_expiry'] ) ) : '';
 		$card_code       = isset( $_POST['guru_card_code'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_card_code'] ) ) : '';
+		$reissue_card    = ! empty( $_POST['guru_reissue_card'] );
 		$card_status     = isset( $_POST['guru_card_status'] ) ? sanitize_key( wp_unslash( $_POST['guru_card_status'] ) ) : 'active';
 		$points_balance  = isset( $_POST['guru_points_balance'] ) ? (int) $_POST['guru_points_balance'] : 0;
 		$points_lifetime = isset( $_POST['guru_points_lifetime'] ) ? (int) $_POST['guru_points_lifetime'] : 0;
 
-		if ( 'active' === $explorer_status && empty( $card_code ) ) {
-			$card_code = Guru_Engine_DB::generate_unique_card_code();
+		if ( 'active' === $explorer_status && '' === $activated ) {
+			$activated = current_time( 'mysql' );
+		}
+		if ( $reissue_card || ( 'active' === $explorer_status && empty( $card_code ) ) ) {
+			$card_code   = Guru_Engine_DB::generate_unique_card_code();
+			$card_status = 'active';
 		}
 
 		update_user_meta( $user_id, '_guru_explorer_status', $explorer_status );
+		update_user_meta( $user_id, '_guru_subscription_activated', $activated );
 		update_user_meta( $user_id, '_guru_subscription_expiry', $expiry );
 		update_user_meta( $user_id, '_guru_card_code', $card_code );
 		update_user_meta( $user_id, '_guru_card_status', $card_status );
