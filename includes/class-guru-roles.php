@@ -589,67 +589,168 @@ class Guru_Engine_Roles {
 		}
 
 		global $wpdb;
-		$user_id = get_current_user_id();
-		$table   = Guru_Engine_DB::table_name();
+		$user_id      = get_current_user_id();
+		$table        = Guru_Engine_DB::table_name();
+		$current_year = (int) gmdate( 'Y' );
 
+		// Fetch all listings associated with this partner's account.
+		$partner_listings = get_posts(
+			array(
+				'post_type'      => 'job_listing',
+				'post_status'    => array( 'publish', 'pending', 'draft' ),
+				'author'         => $user_id,
+				'posts_per_page' => -1,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+
+		// Resolve or initialize the Partner's 4-digit Merchant PIN.
+		$merchant_pin = (string) get_user_meta( $user_id, '_guru_partner_pin', true );
+		if ( '' === $merchant_pin && ! empty( $partner_listings ) ) {
+			foreach ( $partner_listings as $pl ) {
+				$pl_pin = (string) get_post_meta( $pl->ID, '_guru_merchant_pin_plain', true );
+				if ( '' !== $pl_pin ) {
+					$merchant_pin = $pl_pin;
+					update_user_meta( $user_id, '_guru_partner_pin', $merchant_pin );
+					break;
+				}
+			}
+		}
+		if ( '' === $merchant_pin ) {
+			$merchant_pin = str_pad( (string) wp_rand( 1000, 9999 ), 4, '0', STR_PAD_LEFT );
+			update_user_meta( $user_id, '_guru_partner_pin', $merchant_pin );
+		}
+
+		// Sync Merchant PIN hash onto any partner listing that does not yet have one.
+		foreach ( $partner_listings as $pl ) {
+			if ( ! get_post_meta( $pl->ID, '_guru_merchant_pin', true ) ) {
+				update_post_meta( $pl->ID, '_guru_merchant_pin', wp_hash_password( $merchant_pin ) );
+				update_post_meta( $pl->ID, '_guru_merchant_pin_plain', $merchant_pin );
+			}
+		}
+
+		// Complete history of Guru Blue Card scans / swipes across partner's listings.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT r.*, p.post_title AS listing_title
 				FROM {$table} r
 				INNER JOIN {$wpdb->posts} p ON p.ID = r.listing_post_id
 				WHERE p.post_author = %d
-				ORDER BY r.created_at DESC
-				LIMIT 50",
+				ORDER BY r.created_at DESC",
 				$user_id
 			)
 		);
 
-		$total_spend  = 0.00;
-		$total_points = 0;
-		foreach ( $rows as $row ) {
-			$total_spend  += (float) $row->purchase_amount_usd;
-			$total_points += (int) $row->points_awarded;
+		// Annual cumulative expenditure per listing & across all partner listings for the current year.
+		$annual_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT r.listing_post_id,
+					COALESCE(SUM(r.purchase_amount_usd), 0) AS annual_spend,
+					COUNT(*) AS annual_scans,
+					COALESCE(SUM(r.points_awarded), 0) AS annual_points
+				FROM {$table} r
+				INNER JOIN {$wpdb->posts} p ON p.ID = r.listing_post_id
+				WHERE p.post_author = %d
+				AND YEAR(r.created_at) = %d
+				GROUP BY r.listing_post_id",
+				$user_id,
+				$current_year
+			)
+		);
+
+		$annual_by_listing   = array();
+		$annual_total_spend  = 0.00;
+		$annual_total_scans  = 0;
+		$annual_total_points = 0;
+		foreach ( $annual_rows as $ar ) {
+			$annual_by_listing[ (int) $ar->listing_post_id ] = $ar;
+			$annual_total_spend  += (float) $ar->annual_spend;
+			$annual_total_scans  += (int) $ar->annual_scans;
+			$annual_total_points += (int) $ar->annual_points;
 		}
 		?>
-		<div class="guru-dashboard-panel">
-			<h3>Keys Redemptions &amp; Seeker + Customer Spending</h3>
-			<div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:20px;">
-				<div style="padding:14px 20px; border:1px solid #e2e8f0;">
-					<div style="font-size:12px; color:#64748b;">Total Redemptions</div>
-					<strong style="font-size:22px; color:#13266E;"><?php echo count( $rows ); ?></strong>
+		<div class="guru-dashboard-panel" style="background:#ffffff; padding:24px; border:1px solid #e2e8f0;">
+			<h3 style="margin:0 0 18px; color:#13266E; font-weight:400;">Merchant Portal</h3>
+
+			<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:28px;">
+				<div style="padding:16px 20px; border:1px solid #13266E; background:#13266E; color:#ffffff;">
+					<div style="font-size:10px; font-weight:600; letter-spacing:0.14em; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">Merchant PIN</div>
+					<strong style="font-size:28px; letter-spacing:0.18em; font-weight:600;"><?php echo esc_html( $merchant_pin ); ?></strong>
 				</div>
-				<div style="padding:14px 20px; border:1px solid #e2e8f0;">
-					<div style="font-size:12px; color:#64748b;">Seeker + Customer Spend</div>
-					<strong style="font-size:22px; color:#13266E;">$<?php echo esc_html( number_format( $total_spend, 2 ) ); ?></strong>
+				<div style="padding:16px 20px; border:1px solid #e2e8f0; background:#ffffff;">
+					<div style="font-size:10px; font-weight:600; letter-spacing:0.14em; text-transform:uppercase; color:#64748b; margin-bottom:6px;">Annual Spend (<?php echo (int) $current_year; ?>) — All Listings</div>
+					<strong style="font-size:26px; font-weight:400; color:#13266E;">US$<?php echo esc_html( number_format( $annual_total_spend, 2 ) ); ?></strong>
 				</div>
-				<div style="padding:14px 20px; border:1px solid #e2e8f0;">
-					<div style="font-size:12px; color:#64748b;">Guru Points Issued</div>
-					<strong style="font-size:22px; color:#13266E;"><?php echo number_format( $total_points ); ?></strong>
+				<div style="padding:16px 20px; border:1px solid #e2e8f0; background:#ffffff;">
+					<div style="font-size:10px; font-weight:600; letter-spacing:0.14em; text-transform:uppercase; color:#64748b; margin-bottom:6px;">Total Blue Card Scans</div>
+					<strong style="font-size:26px; font-weight:400; color:#13266E;"><?php echo number_format( count( $rows ) ); ?></strong>
+				</div>
+				<div style="padding:16px 20px; border:1px solid #e2e8f0; background:#ffffff;">
+					<div style="font-size:10px; font-weight:600; letter-spacing:0.14em; text-transform:uppercase; color:#64748b; margin-bottom:6px;">Annual Points Issued (<?php echo (int) $current_year; ?>)</div>
+					<strong style="font-size:26px; font-weight:400; color:#13266E;"><?php echo number_format( $annual_total_points ); ?></strong>
 				</div>
 			</div>
 
-			<?php if ( empty( $rows ) ) : ?>
-				<p>No Keys redemptions or Seeker + customer spending recorded for your listings yet.</p>
+			<h4 style="margin:0 0 12px; color:#0f172a; font-weight:500;">Annual Cumulative Seeker Plus Expenditure by Listing (<?php echo (int) $current_year; ?>)</h4>
+			<?php if ( empty( $partner_listings ) ) : ?>
+				<p style="color:#64748b; margin-bottom:24px;">No listings associated with your account yet.</p>
 			<?php else : ?>
-				<table class="shop_table shop_table_responsive">
-					<thead>
-						<tr><th>Ref</th><th>Listing</th><th>Card</th><th>Offer</th><th>Key Value</th><th>Spend (USD)</th><th>Points</th><th>Date</th></tr>
-					</thead>
-					<tbody>
-						<?php foreach ( $rows as $row ) : ?>
+				<div class="guru-bc-table-wrap" style="margin-bottom:28px;">
+					<table class="guru-bc-activity-table">
+						<thead>
 							<tr>
-								<td><code><?php echo esc_html( $row->reference_code ); ?></code></td>
-								<td><?php echo esc_html( $row->listing_title ); ?></td>
-								<td><?php echo esc_html( $row->card_code ); ?></td>
-								<td><?php echo esc_html( $row->offer_type ); ?></td>
-								<td>$<?php echo esc_html( number_format( (float) $row->voucher_value_usd, 2 ) ); ?></td>
-								<td>$<?php echo esc_html( number_format( (float) $row->purchase_amount_usd, 2 ) ); ?></td>
-								<td><?php echo (int) $row->points_awarded; ?></td>
-								<td><?php echo esc_html( $row->created_at ); ?></td>
+								<th>Listing</th>
+								<th>Listing PIN</th>
+								<th>Scans (<?php echo (int) $current_year; ?>)</th>
+								<th class="is-right">Annual Spend (USD)</th>
 							</tr>
-						<?php endforeach; ?>
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							<?php foreach ( $partner_listings as $pl ) : ?>
+								<?php
+								$stat    = isset( $annual_by_listing[ (int) $pl->ID ] ) ? $annual_by_listing[ (int) $pl->ID ] : null;
+								$l_spend = $stat ? (float) $stat->annual_spend : 0.00;
+								$l_scans = $stat ? (int) $stat->annual_scans : 0;
+								$l_pin   = (string) get_post_meta( $pl->ID, '_guru_merchant_pin_plain', true ) ?: $merchant_pin;
+								?>
+								<tr>
+									<td><strong><?php echo esc_html( $pl->post_title ); ?></strong></td>
+									<td><code><?php echo esc_html( $l_pin ); ?></code></td>
+									<td><?php echo number_format( $l_scans ); ?></td>
+									<td class="is-right">US$<?php echo esc_html( number_format( $l_spend, 2 ) ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			<?php endif; ?>
+
+			<h4 style="margin:0 0 12px; color:#0f172a; font-weight:500;">Complete Guru Blue Card Scan &amp; Swipe History</h4>
+			<?php if ( empty( $rows ) ) : ?>
+				<p style="color:#64748b; margin:0;">No Guru Blue Card scans or swipes recorded for your listings yet.</p>
+			<?php else : ?>
+				<div class="guru-bc-table-wrap">
+					<table class="guru-bc-activity-table">
+						<thead>
+							<tr><th>Date</th><th>Ref</th><th>Listing</th><th>Card</th><th>Offer</th><th>Key Value</th><th>Spend (USD)</th><th class="is-right">Points</th></tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $rows as $row ) : ?>
+								<tr>
+									<td><?php echo esc_html( gmdate( 'd M Y', strtotime( $row->created_at ) ) ); ?></td>
+									<td><code><?php echo esc_html( $row->reference_code ); ?></code></td>
+									<td><?php echo esc_html( $row->listing_title ); ?></td>
+									<td><?php echo esc_html( $row->card_code ); ?></td>
+									<td><?php echo esc_html( ucwords( str_replace( '_', ' ', $row->offer_type ) ) ); ?></td>
+									<td>US$<?php echo esc_html( number_format( (float) $row->voucher_value_usd, 2 ) ); ?></td>
+									<td>US$<?php echo esc_html( number_format( (float) $row->purchase_amount_usd, 2 ) ); ?></td>
+									<td class="is-right"><?php echo (int) $row->points_awarded; ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
 			<?php endif; ?>
 		</div>
 		<?php

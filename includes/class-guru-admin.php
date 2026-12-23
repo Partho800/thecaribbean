@@ -243,6 +243,7 @@ class Guru_Engine_Admin {
 			$pin = preg_replace( '/\D/', '', wp_unslash( $_POST['guru_merchant_pin'] ) );
 			if ( strlen( $pin ) === 4 ) {
 				update_post_meta( $post_id, '_guru_merchant_pin', wp_hash_password( $pin ) );
+				update_post_meta( $post_id, '_guru_merchant_pin_plain', $pin );
 			}
 		}
 
