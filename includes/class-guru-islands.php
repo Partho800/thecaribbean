@@ -421,10 +421,23 @@ class Guru_Engine_Islands {
 				</div>
 
 				<div style="border-top:1px solid #e2e8f0; padding-top:12px;">
-					<strong>Upcoming Events List</strong>
+					<strong>Upcoming Events List (Unlimited — each event links to an Event Listing in Find)</strong>
+					<?php
+					$event_listings = get_posts(
+						array(
+							'post_type'      => 'job_listing',
+							'post_status'    => 'publish',
+							'posts_per_page' => 200,
+							'meta_key'       => '_case27_listing_type',
+							'meta_value'     => 'event',
+							'orderby'        => 'title',
+							'order'          => 'ASC',
+						)
+					);
+					?>
 					<div id="guru_island_events_rows" style="display:grid; gap:6px; margin-top:6px;">
 						<?php foreach ( $edit_events as $ev ) : ?>
-							<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:60px 70px 1.4fr 1.4fr 1fr auto; gap:6px; align-items:center;">
+							<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:60px 70px 1.2fr 1.2fr 1fr 1.2fr auto; gap:6px; align-items:center;">
 								<input type="date" class="guru-admin-ev-date-picker" tabindex="-1" style="position:absolute; left:0; top:0; opacity:0; pointer-events:none; width:1px; height:1px;" />
 								<input type="text" name="ev_day[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="Day" value="<?php echo esc_attr( isset( $ev['day'] ) ? $ev['day'] : '' ); ?>" style="cursor:pointer; background:#fff;" />
 								<input type="text" name="ev_month[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="MON" value="<?php echo esc_attr( isset( $ev['month'] ) ? $ev['month'] : '' ); ?>" style="cursor:pointer; background:#fff;" />
@@ -432,6 +445,13 @@ class Guru_Engine_Islands {
 								<input type="text" name="ev_venue[]" placeholder="Venue · Town" value="<?php echo esc_attr( isset( $ev['venue'] ) ? $ev['venue'] : '' ); ?>" />
 								<?php $ev_lbl = isset( $ev['label'] ) ? $ev['label'] : 'TICKETS'; ?>
 								<input type="text" name="ev_label[]" placeholder="Tickets Text (e.g. TICKETS)" value="<?php echo esc_attr( $ev_lbl ); ?>" />
+								<?php $sel_lid = isset( $ev['listing_id'] ) ? (int) $ev['listing_id'] : 0; ?>
+								<select name="ev_listing_id[]" title="Event Listing (for View &amp; Find)">
+									<option value="0">Auto-create Event Listing</option>
+									<?php foreach ( $event_listings as $el ) : ?>
+										<option value="<?php echo (int) $el->ID; ?>" <?php selected( $sel_lid, (int) $el->ID ); ?>><?php echo esc_html( $el->post_title ); ?></option>
+									<?php endforeach; ?>
+								</select>
 								<button type="button" class="button guru-admin-ev-remove">&times;</button>
 							</div>
 						<?php endforeach; ?>
@@ -596,13 +616,14 @@ class Guru_Engine_Islands {
 			});
 
 			$('#guru_island_add_ev_btn').on('click', function() {
-				var row = '<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:60px 70px 1.4fr 1.4fr 1fr auto; gap:6px; align-items:center;">'
+				var row = '<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:60px 70px 1.2fr 1.2fr 1fr 1.2fr auto; gap:6px; align-items:center;">'
 					+ '<input type="date" class="guru-admin-ev-date-picker" tabindex="-1" style="position:absolute; left:0; top:0; opacity:0; pointer-events:none; width:1px; height:1px;" />'
 					+ '<input type="text" name="ev_day[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="Day" style="cursor:pointer; background:#fff;" />'
 					+ '<input type="text" name="ev_month[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="MON" style="cursor:pointer; background:#fff;" />'
 					+ '<input type="text" name="ev_title[]" placeholder="Event Name" />'
 					+ '<input type="text" name="ev_venue[]" placeholder="Venue · Town" />'
 					+ '<input type="text" name="ev_label[]" placeholder="Tickets Text (e.g. TICKETS)" value="TICKETS" />'
+					+ '<select name="ev_listing_id[]"><option value="0">Auto-create Event Listing</option></select>'
 					+ '<button type="button" class="button guru-admin-ev-remove">&times;</button>'
 					+ '</div>';
 				$('#guru_island_events_rows').append(row);
@@ -768,24 +789,29 @@ class Guru_Engine_Islands {
 				update_post_meta( $pid, '_guru_island_flagship_meta', $flag_meta );
 				update_post_meta( $pid, '_guru_island_flagship_url', $flag_url );
 
-				$ev_days   = isset( $_POST['ev_day'] ) && is_array( $_POST['ev_day'] ) ? wp_unslash( $_POST['ev_day'] ) : array();
-				$ev_months = isset( $_POST['ev_month'] ) && is_array( $_POST['ev_month'] ) ? wp_unslash( $_POST['ev_month'] ) : array();
-				$ev_titles = isset( $_POST['ev_title'] ) && is_array( $_POST['ev_title'] ) ? wp_unslash( $_POST['ev_title'] ) : array();
-				$ev_venues = isset( $_POST['ev_venue'] ) && is_array( $_POST['ev_venue'] ) ? wp_unslash( $_POST['ev_venue'] ) : array();
-				$ev_labels = isset( $_POST['ev_label'] ) && is_array( $_POST['ev_label'] ) ? wp_unslash( $_POST['ev_label'] ) : array();
-				$events    = array();
+				$ev_days        = isset( $_POST['ev_day'] ) && is_array( $_POST['ev_day'] ) ? wp_unslash( $_POST['ev_day'] ) : array();
+				$ev_months      = isset( $_POST['ev_month'] ) && is_array( $_POST['ev_month'] ) ? wp_unslash( $_POST['ev_month'] ) : array();
+				$ev_titles      = isset( $_POST['ev_title'] ) && is_array( $_POST['ev_title'] ) ? wp_unslash( $_POST['ev_title'] ) : array();
+				$ev_venues      = isset( $_POST['ev_venue'] ) && is_array( $_POST['ev_venue'] ) ? wp_unslash( $_POST['ev_venue'] ) : array();
+				$ev_labels      = isset( $_POST['ev_label'] ) && is_array( $_POST['ev_label'] ) ? wp_unslash( $_POST['ev_label'] ) : array();
+				$ev_listing_ids = isset( $_POST['ev_listing_id'] ) && is_array( $_POST['ev_listing_id'] ) ? array_map( 'absint', wp_unslash( $_POST['ev_listing_id'] ) ) : array();
+				$events         = array();
 				foreach ( $ev_titles as $idx => $ev_t ) {
 					$ev_t = sanitize_text_field( $ev_t );
 					if ( '' === $ev_t ) {
 						continue;
 					}
-					$lbl      = isset( $ev_labels[ $idx ] ) ? sanitize_text_field( $ev_labels[ $idx ] ) : '';
-					$events[] = array(
-						'day'   => sanitize_text_field( isset( $ev_days[ $idx ] ) ? $ev_days[ $idx ] : '00' ),
-						'month' => strtoupper( sanitize_text_field( isset( $ev_months[ $idx ] ) ? $ev_months[ $idx ] : 'MON' ) ),
-						'title' => $ev_t,
-						'venue' => sanitize_text_field( isset( $ev_venues[ $idx ] ) ? $ev_venues[ $idx ] : '' ),
-						'label' => $lbl !== '' ? $lbl : 'TICKETS',
+					$lbl           = isset( $ev_labels[ $idx ] ) ? sanitize_text_field( $ev_labels[ $idx ] ) : '';
+					$venue_str     = sanitize_text_field( isset( $ev_venues[ $idx ] ) ? $ev_venues[ $idx ] : '' );
+					$sel_lid       = isset( $ev_listing_ids[ $idx ] ) ? (int) $ev_listing_ids[ $idx ] : 0;
+					$ev_listing_id = self::ensure_event_listing_id( $ev_t, $venue_str, $name, $sel_lid );
+					$events[]      = array(
+						'day'        => sanitize_text_field( isset( $ev_days[ $idx ] ) ? $ev_days[ $idx ] : '00' ),
+						'month'      => strtoupper( sanitize_text_field( isset( $ev_months[ $idx ] ) ? $ev_months[ $idx ] : 'MON' ) ),
+						'title'      => $ev_t,
+						'venue'      => $venue_str,
+						'label'      => $lbl !== '' ? $lbl : 'TICKETS',
+						'listing_id' => $ev_listing_id,
 					);
 				}
 				update_post_meta( $pid, '_guru_island_events', $events );
@@ -794,6 +820,42 @@ class Guru_Engine_Islands {
 
 		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-islands' ) );
 		exit;
+	}
+
+	/**
+	 * Ensures an event has an individual published Event job_listing accessible through Find.
+	 *
+	 * @param string $title       Event title.
+	 * @param string $venue       Venue/town string.
+	 * @param string $island_name Island name.
+	 * @param int    $selected_id Optional existing listing ID.
+	 * @return int
+	 */
+	private static function ensure_event_listing_id( $title, $venue, $island_name, $selected_id = 0 ) {
+		if ( $selected_id > 0 && 'job_listing' === get_post_type( $selected_id ) ) {
+			return (int) $selected_id;
+		}
+		$existing = get_page_by_title( $title, OBJECT, 'job_listing' );
+		if ( $existing && 'publish' === $existing->post_status ) {
+			return (int) $existing->ID;
+		}
+		$new_id = wp_insert_post(
+			array(
+				'post_type'    => 'job_listing',
+				'post_status'  => 'publish',
+				'post_title'   => $title,
+				'post_content' => $venue ? sprintf( '%s — %s (%s)', $title, $venue, $island_name ) : $title,
+			)
+		);
+		if ( $new_id && ! is_wp_error( $new_id ) ) {
+			update_post_meta( $new_id, '_case27_listing_type', 'event' );
+			$loc = trim( $venue . ( $venue && $island_name ? ', ' : '' ) . $island_name );
+			if ( '' !== $loc ) {
+				update_post_meta( $new_id, '_job_location', $loc );
+			}
+			return (int) $new_id;
+		}
+		return 0;
 	}
 
 	/**
@@ -1153,7 +1215,6 @@ class Guru_Engine_Islands {
 						<div class="guru-isl-fact-label">PRESENTED BY <?php echo esc_html( strtoupper( $pres_name ?: 'THE CARIBBEAN GURU' ) ); ?></div>
 						<h2 class="guru-isl-events-title">Events in <?php echo esc_html( $title ); ?></h2>
 					</div>
-					<a href="<?php echo esc_url( $flag_url ?: home_url( '/explore/' ) ); ?>" class="guru-isl-fullcal-link">FULL CALENDAR</a>
 				</div>
 
 				<?php if ( ! empty( $months ) ) : ?>
@@ -1212,8 +1273,21 @@ class Guru_Engine_Islands {
 											<div class="guru-isl-ev-venue"><?php echo esc_html( $ev['venue'] ); ?></div>
 										<?php endif; ?>
 									</div>
-									<?php $ev_ticket_label = isset( $ev['label'] ) && '' !== trim( $ev['label'] ) ? $ev['label'] : 'TICKETS'; ?>
-									<span class="guru-isl-ev-ticket-link"><?php echo esc_html( strtoupper( $ev_ticket_label ) ); ?></span>
+									<?php
+									$ev_ticket_label = isset( $ev['label'] ) && '' !== trim( $ev['label'] ) ? $ev['label'] : 'TICKETS';
+									$ev_lid          = isset( $ev['listing_id'] ) ? (int) $ev['listing_id'] : 0;
+									if ( $ev_lid <= 0 || 'job_listing' !== get_post_type( $ev_lid ) ) {
+										$ev_lid = self::ensure_event_listing_id( $ev['title'], isset( $ev['venue'] ) ? $ev['venue'] : '', $title, 0 );
+									}
+									$ev_view_url = $ev_lid > 0 ? get_permalink( $ev_lid ) : add_query_arg( 'search_keywords', $ev['title'], home_url( '/explore/' ) );
+									?>
+									<div class="guru-isl-ev-actions">
+										<span class="guru-isl-ev-ticket-link"><?php echo esc_html( strtoupper( $ev_ticket_label ) ); ?></span>
+										<a href="<?php echo esc_url( $ev_view_url ); ?>" class="guru-isl-ev-view-link" title="View Event">
+											<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+											<span>VIEW</span>
+										</a>
+									</div>
 								</div>
 							<?php endforeach; ?>
 						</div>
