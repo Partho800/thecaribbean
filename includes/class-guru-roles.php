@@ -700,6 +700,13 @@ class Guru_Engine_Roles {
 		$phone_val  = isset( $_POST['guru_phone_whatsapp'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_phone_whatsapp'] ) ) : '';
 		$social_val = isset( $_POST['guru_social_profiles'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_social_profiles'] ) ) : '';
 		?>
+		<style>
+		#reg_guru_phone_whatsapp::placeholder,
+		#reg_guru_social_profiles::placeholder {
+			font-size: 13px;
+			opacity: 0.75;
+		}
+		</style>
 		<div class="form-group">
 			<input
 				type="text"
@@ -707,7 +714,7 @@ class Guru_Engine_Roles {
 				name="guru_phone_whatsapp"
 				id="reg_guru_phone_whatsapp"
 				value="<?php echo esc_attr( $phone_val ); ?>"
-				placeholder="Telephone / WhatsApp Number (Optional)"
+				placeholder="Telephone / WhatsApp"
 			/>
 		</div>
 		<div class="form-group">
@@ -717,7 +724,7 @@ class Guru_Engine_Roles {
 				name="guru_social_profiles"
 				id="reg_guru_social_profiles"
 				value="<?php echo esc_attr( $social_val ); ?>"
-				placeholder="Social Media Profiles e.g. Instagram, Facebook (Optional)"
+				placeholder="Social Media Profiles"
 			/>
 		</div>
 		<?php
