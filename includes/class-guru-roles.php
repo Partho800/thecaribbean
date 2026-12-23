@@ -731,6 +731,22 @@ class Guru_Engine_Roles {
 				placeholder="Social Media Profiles"
 			/>
 		</div>
+		<script>
+		document.addEventListener('DOMContentLoaded', function() {
+			var pwdInput = document.querySelector('form.register input[name="password"], form.woocommerce-form-register input[name="password"]');
+			var phoneInput = document.getElementById('reg_guru_phone_whatsapp');
+			var socialInput = document.getElementById('reg_guru_social_profiles');
+			if (pwdInput && phoneInput && socialInput) {
+				var pwdGroup = pwdInput.closest('.form-group, .md-group, p');
+				var phoneGroup = phoneInput.closest('.form-group');
+				var socialGroup = socialInput.closest('.form-group');
+				if (pwdGroup && pwdGroup.parentNode && phoneGroup && socialGroup) {
+					pwdGroup.parentNode.insertBefore(phoneGroup, pwdGroup);
+					pwdGroup.parentNode.insertBefore(socialGroup, pwdGroup);
+				}
+			}
+		});
+		</script>
 		<?php
 	}
 
