@@ -19,6 +19,7 @@ class Guru_Engine_Frontend {
 		add_action( 'user_register', array( __CLASS__, 'save_invited_by_on_register' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), PHP_INT_MAX );
 		add_action( 'template_redirect', array( __CLASS__, 'handle_verify_route' ), 1 );
+		add_action( 'wp_footer', array( __CLASS__, 'render_keys_tab_counter_script' ), 98 );
 		add_action( 'wp_footer', array( __CLASS__, 'render_auth_side_image_script' ), 99 );
 		add_shortcode( 'guru_listing_offers', array( __CLASS__, 'render_listing_offers_shortcode' ) );
 		add_shortcode( 'guru_member_card', array( __CLASS__, 'render_member_card_shortcode' ) );
@@ -400,6 +401,13 @@ class Guru_Engine_Frontend {
 									btn.disabled = true;
 									btn.className = 'guru-ed-btn-muted';
 									btn.textContent = 'Redeemed';
+									var tabCounter = document.getElementById('guru-keys-tab-counter');
+									if (tabCounter) {
+										var tNum = parseInt(tabCounter.textContent, 10);
+										if (!isNaN(tNum)) {
+											tabCounter.textContent = Math.max(0, tNum - 1);
+										}
+									}
 									if (banner) {
 										banner.textContent = res.data && res.data.message ? res.data.message : 'Seeker+ Key Privilege applied for checkout.';
 										banner.style.display = 'block';
@@ -875,6 +883,73 @@ class Guru_Engine_Frontend {
 		</script>
 		<?php
 		return ob_get_clean();
+	}
+
+	/**
+	 * Calculates total currently available Keys for a listing (non-expired, qty > 0).
+	 *
+	 * @param int $listing_id Listing post ID.
+	 * @return int
+	 */
+	public static function get_listing_available_keys_count( $listing_id ) {
+		$listing_id = (int) $listing_id;
+		if ( $listing_id <= 0 ) {
+			return 0;
+		}
+		$offers       = Guru_Engine_DB::get_listing_offers( $listing_id );
+		$raw_tiers    = get_post_meta( $listing_id, '_guru_keys_tiers', true );
+		$keys         = ! empty( $offers['keys'] ) && is_array( $offers['keys'] ) ? $offers['keys'] : array();
+		$listing_keys = ( is_array( $raw_tiers ) && ! empty( $raw_tiers ) ) ? $raw_tiers : $keys;
+		$global_keys  = get_option( 'guru_global_keys_tiers', array() );
+		if ( ! is_array( $global_keys ) ) {
+			$global_keys = array();
+		}
+		$all_keys = array_merge( $listing_keys, $global_keys );
+		$total    = 0;
+		$now      = time();
+
+		foreach ( $all_keys as $tier ) {
+			if ( ! empty( $tier['expires_at'] ) ) {
+				$exp = strtotime( (string) $tier['expires_at'] );
+				if ( false !== $exp && $exp < $now ) {
+					continue;
+				}
+			}
+			$qty = isset( $tier['qty'] ) ? (int) $tier['qty'] : 0;
+			if ( $qty > 0 ) {
+				$total += $qty;
+			}
+		}
+
+		return $total;
+	}
+
+	/**
+	 * Injects the circular .items-counter badge beside the Keys tab on single listing pages.
+	 */
+	public static function render_keys_tab_counter_script() {
+		if ( ! is_singular( 'job_listing' ) ) {
+			return;
+		}
+		$listing_id = get_queried_object_id();
+		$count      = self::get_listing_available_keys_count( $listing_id );
+		?>
+		<script>
+		(function() {
+			var tabLink = document.querySelector('#listing_tab_key_toggle, #listing_tab_keys_toggle, #listing_tab_coupon_toggle, a.listing-tab-toggle[data-section-id="key"], a.listing-tab-toggle[data-section-id="keys"]');
+			if (!tabLink) return;
+			var badge = document.getElementById('guru-keys-tab-counter');
+			if (!badge) {
+				badge = document.createElement('span');
+				badge.id = 'guru-keys-tab-counter';
+				badge.className = 'items-counter';
+				tabLink.appendChild(document.createTextNode(' '));
+				tabLink.appendChild(badge);
+			}
+			badge.textContent = <?php echo (int) $count; ?>;
+		})();
+		</script>
+		<?php
 	}
 
 	/**
