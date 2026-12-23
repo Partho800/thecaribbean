@@ -984,6 +984,12 @@ class Guru_Engine_Roles {
 		if ( ! $customer_id ) {
 			return;
 		}
+		if ( ! user_can( $customer_id, 'manage_options' ) && self::PARTNER_ROLE !== self::get_user_tier( $customer_id ) ) {
+			$u = new WP_User( $customer_id );
+			if ( ! in_array( 'seeker_plus', (array) $u->roles, true ) ) {
+				$u->set_role( 'seeker' );
+			}
+		}
 		if ( isset( $_POST['guru_phone_whatsapp'] ) ) {
 			$phone = sanitize_text_field( wp_unslash( $_POST['guru_phone_whatsapp'] ) );
 			if ( '' !== $phone ) {

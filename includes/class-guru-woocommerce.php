@@ -163,6 +163,16 @@ class Guru_Engine_WooCommerce {
 			return;
 		}
 
+		// Section 3.3: Guru Partner cannot upgrade to Seeker Plus on the same email (Admin exempt).
+		if ( is_user_logged_in() && ! current_user_can( 'manage_options' ) && class_exists( 'Guru_Engine_Roles' ) && 'guru_partner' === Guru_Engine_Roles::get_user_tier( get_current_user_id() ) ) {
+			if ( function_exists( 'wc_add_notice' ) ) {
+				wc_add_notice( 'Guru Partner accounts cannot become Seeker Plus on the same email address. Please create a separate account using a different email address.', 'error' );
+			}
+			$redirect = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/' );
+			wp_safe_redirect( $redirect );
+			exit;
+		}
+
 		$product_id = self::ensure_explorer_product();
 		if ( $product_id <= 0 ) {
 			return;
@@ -280,7 +290,7 @@ class Guru_Engine_WooCommerce {
 									'first_name'   => $pending['first_name'],
 									'last_name'    => $pending['last_name'],
 									'display_name' => $full_name ?: $username,
-									'role'         => 'customer',
+									'role'         => 'seeker_plus',
 								)
 							);
 							if ( ! empty( $pending['phone_whatsapp'] ) ) {
@@ -314,19 +324,26 @@ class Guru_Engine_WooCommerce {
 		// 1. Activate Explorer+ membership if the configured membership product was purchased.
 		$membership_product_id = (int) get_option( 'guru_explorer_product_id', 0 );
 		if ( $membership_product_id > 0 && ! $order->get_meta( '_guru_membership_activated' ) ) {
-			foreach ( $order->get_items() as $item ) {
-				if ( (int) $item->get_product_id() === $membership_product_id ) {
-					update_user_meta( $user_id, '_guru_explorer_status', 'active' );
-					update_user_meta( $user_id, '_guru_subscription_expiry', gmdate( 'Y-m-d H:i:s', strtotime( '+1 year' ) ) );
-					if ( ! get_user_meta( $user_id, '_guru_card_code', true ) ) {
-						update_user_meta( $user_id, '_guru_card_code', Guru_Engine_DB::generate_unique_card_code() );
+			$is_partner = ! user_can( $user_id, 'manage_options' ) && class_exists( 'Guru_Engine_Roles' ) && 'guru_partner' === Guru_Engine_Roles::get_user_tier( $user_id );
+			if ( ! $is_partner ) {
+				foreach ( $order->get_items() as $item ) {
+					if ( (int) $item->get_product_id() === $membership_product_id ) {
+						update_user_meta( $user_id, '_guru_explorer_status', 'active' );
+						update_user_meta( $user_id, '_guru_subscription_expiry', gmdate( 'Y-m-d H:i:s', strtotime( '+1 year' ) ) );
+						if ( ! get_user_meta( $user_id, '_guru_card_code', true ) ) {
+							update_user_meta( $user_id, '_guru_card_code', Guru_Engine_DB::generate_unique_card_code() );
+						}
+						if ( ! get_user_meta( $user_id, '_guru_card_status', true ) ) {
+							update_user_meta( $user_id, '_guru_card_status', 'active' );
+						}
+						if ( ! user_can( $user_id, 'manage_options' ) ) {
+							$u = new WP_User( $user_id );
+							$u->set_role( 'seeker_plus' );
+						}
+						$order->update_meta_data( '_guru_membership_activated', '1' );
+						$order->save();
+						break;
 					}
-					if ( ! get_user_meta( $user_id, '_guru_card_status', true ) ) {
-						update_user_meta( $user_id, '_guru_card_status', 'active' );
-					}
-					$order->update_meta_data( '_guru_membership_activated', '1' );
-					$order->save();
-					break;
 				}
 			}
 		}
@@ -366,6 +383,16 @@ class Guru_Engine_WooCommerce {
 		}
 		if ( ! function_exists( 'WC' ) || ! function_exists( 'wc_get_checkout_url' ) ) {
 			return;
+		}
+
+		// Section 3.3: Guru Partner cannot upgrade to Seeker Plus on the same email (Admin exempt).
+		if ( is_user_logged_in() && ! current_user_can( 'manage_options' ) && class_exists( 'Guru_Engine_Roles' ) && 'guru_partner' === Guru_Engine_Roles::get_user_tier( get_current_user_id() ) ) {
+			if ( function_exists( 'wc_add_notice' ) ) {
+				wc_add_notice( 'Guru Partner accounts cannot become Seeker Plus on the same email address. Please create a separate account using a different email address.', 'error' );
+			}
+			$redirect = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/' );
+			wp_safe_redirect( $redirect );
+			exit;
 		}
 
 		$nonce_val = isset( $_POST['woocommerce-register-nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['woocommerce-register-nonce'] ) ) : '';
