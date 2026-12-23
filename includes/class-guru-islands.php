@@ -1512,6 +1512,9 @@ class Guru_Engine_Islands {
 		$selected = is_array( $selected ) ? array_values( array_filter( array_map( 'absint', $selected ) ) ) : array();
 		if ( ! empty( $selected ) ) {
 			$query->set( 'post__in', $selected );
+			$query->set( 'meta_query', array() );
+			$query->set( 'tax_query', array() );
+			$query->set( 's', '' );
 		} else {
 			$query->set( 'post__in', array( 0 ) );
 		}
