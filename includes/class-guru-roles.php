@@ -51,6 +51,9 @@ class Guru_Engine_Roles {
 		add_action( 'woocommerce_account_guru-points_endpoint', array( __CLASS__, 'render_guru_points_tab' ) );
 		add_action( 'woocommerce_account_partner-analytics_endpoint', array( __CLASS__, 'render_partner_analytics_tab' ) );
 		add_action( 'woocommerce_account_partner-redemptions_endpoint', array( __CLASS__, 'render_partner_redemptions_tab' ) );
+		add_action( 'woocommerce_account_merchant-portal_endpoint', array( __CLASS__, 'render_merchant_portal_tab' ) );
+		add_action( 'woocommerce_account_trips_endpoint', array( __CLASS__, 'render_trips_tab' ) );
+		add_action( 'woocommerce_account_my-listings_endpoint', array( __CLASS__, 'render_my_listings_total_banner' ), 5 );
 	}
 
 	/**
@@ -76,9 +79,15 @@ class Guru_Engine_Roles {
 			'guru-points',
 			'partner-analytics',
 			'partner-redemptions',
+			'merchant-portal',
+			'trips',
 		);
 		foreach ( $endpoints as $ep ) {
 			add_rewrite_endpoint( $ep, EP_ROOT | EP_PAGES );
+		}
+		if ( ! get_option( 'guru_roles_endpoints_v31' ) ) {
+			flush_rewrite_rules( false );
+			update_option( 'guru_roles_endpoints_v31', '1' );
 		}
 	}
 
@@ -89,7 +98,7 @@ class Guru_Engine_Roles {
 	 * @return array
 	 */
 	public static function add_query_vars( $vars ) {
-		foreach ( array( 'guru-messages', 'my-keys', 'guru-points', 'partner-analytics', 'partner-redemptions' ) as $ep ) {
+		foreach ( array( 'guru-messages', 'my-keys', 'guru-points', 'partner-analytics', 'partner-redemptions', 'merchant-portal', 'trips' ) as $ep ) {
 			$vars[ $ep ] = $ep;
 		}
 		return $vars;
@@ -255,38 +264,53 @@ class Guru_Engine_Roles {
 	 * @return array<int, array{slug:string,label:string,icon:string,url:string}>
 	 */
 	public static function get_dashboard_items_for_user( $user_id ) {
-		$tier = self::get_user_tier( $user_id );
-		$base = function ( $ep ) {
+		$is_admin = user_can( $user_id, 'manage_options' );
+		$tier     = self::get_user_tier( $user_id );
+		$base     = function ( $ep ) {
 			return function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( $ep ) : home_url( '/my-account-2/' . $ep . '/' );
 		};
 
-		if ( 'guru_partner' === $tier ) {
-			return array(
-				array( 'slug' => 'my-listings', 'label' => 'My Listings', 'icon' => 'mi list', 'url' => $base( 'my-listings' ) ),
-				array( 'slug' => 'partner-analytics', 'label' => 'Marketing Tools & Analytics', 'icon' => 'mi bar_chart', 'url' => $base( 'partner-analytics' ) ),
-				array( 'slug' => 'partner-redemptions', 'label' => 'Keys Redemptions', 'icon' => 'mi vpn_key', 'url' => $base( 'partner-redemptions' ) ),
-				array( 'slug' => 'promotions', 'label' => 'Promotions', 'icon' => 'icon-flash', 'url' => $base( 'promotions' ) ),
-				array( 'slug' => 'edit-account', 'label' => 'Account Details', 'icon' => 'icon-cog-box', 'url' => $base( 'edit-account' ) ),
-				array( 'slug' => 'customer-logout', 'label' => 'Logout', 'icon' => 'mi lock_outline', 'url' => wc_logout_url() ),
-			);
-		}
-
-		if ( 'seeker_plus' === $tier ) {
+		// Section 3.4: Administrator sees all 8 menu items across Seeker Plus & Guru Partner.
+		if ( $is_admin ) {
 			return array(
 				array( 'slug' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'icon-laptop-1', 'url' => $base( '' ) ),
+				array( 'slug' => 'my-listings', 'label' => 'My Listings', 'icon' => 'mi list', 'url' => $base( 'my-listings' ) ),
+				array( 'slug' => 'promotions', 'label' => 'Promotions', 'icon' => 'icon-flash', 'url' => $base( 'promotions' ) ),
 				array( 'slug' => 'my-bookmarks', 'label' => 'Bookmarks', 'icon' => 'mi bookmark_border', 'url' => $base( 'my-bookmarks' ) ),
-				array( 'slug' => 'guru-messages', 'label' => 'Messages', 'icon' => 'mi chat_bubble_outline', 'url' => $base( 'guru-messages' ) ),
-				array( 'slug' => 'my-keys', 'label' => 'My Keys', 'icon' => 'mi vpn_key', 'url' => $base( 'my-keys' ) ),
-				array( 'slug' => 'guru-points', 'label' => 'Guru Points', 'icon' => 'mi stars', 'url' => $base( 'guru-points' ) ),
-				array( 'slug' => 'explorer-card', 'label' => 'Blue Card', 'icon' => 'mi card_membership', 'url' => $base( 'explorer-card' ) ),
 				array( 'slug' => 'edit-account', 'label' => 'Account Details', 'icon' => 'icon-cog-box', 'url' => $base( 'edit-account' ) ),
+				array( 'slug' => 'explorer-card', 'label' => 'Guru Blue Card', 'icon' => 'mi card_membership', 'url' => $base( 'explorer-card' ) ),
+				array( 'slug' => 'merchant-portal', 'label' => 'Merchant Portal', 'icon' => 'mi store', 'url' => $base( 'merchant-portal' ) ),
+				array( 'slug' => 'trips', 'label' => 'Trips', 'icon' => 'mi flight_takeoff', 'url' => $base( 'trips' ) ),
 				array( 'slug' => 'customer-logout', 'label' => 'Logout', 'icon' => 'mi lock_outline', 'url' => wc_logout_url() ),
 			);
 		}
 
-		// Seeker (Free).
+		// Section 3.1: Guru Partner menu items (no Guru Blue Card, no Trips).
+		if ( 'guru_partner' === $tier ) {
+			return array(
+				array( 'slug' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'icon-laptop-1', 'url' => $base( '' ) ),
+				array( 'slug' => 'my-listings', 'label' => 'My Listings', 'icon' => 'mi list', 'url' => $base( 'my-listings' ) ),
+				array( 'slug' => 'promotions', 'label' => 'Promotions', 'icon' => 'icon-flash', 'url' => $base( 'promotions' ) ),
+				array( 'slug' => 'my-bookmarks', 'label' => 'Bookmarks', 'icon' => 'mi bookmark_border', 'url' => $base( 'my-bookmarks' ) ),
+				array( 'slug' => 'edit-account', 'label' => 'Account Details', 'icon' => 'icon-cog-box', 'url' => $base( 'edit-account' ) ),
+				array( 'slug' => 'merchant-portal', 'label' => 'Merchant Portal', 'icon' => 'mi store', 'url' => $base( 'merchant-portal' ) ),
+				array( 'slug' => 'customer-logout', 'label' => 'Logout', 'icon' => 'mi lock_outline', 'url' => wc_logout_url() ),
+			);
+		}
+
+		// Section 3.1: Seeker Plus menu items.
+		if ( 'seeker_plus' === $tier ) {
+			return array(
+				array( 'slug' => 'my-bookmarks', 'label' => 'Bookmarks', 'icon' => 'mi bookmark_border', 'url' => $base( 'my-bookmarks' ) ),
+				array( 'slug' => 'edit-account', 'label' => 'Account Details', 'icon' => 'icon-cog-box', 'url' => $base( 'edit-account' ) ),
+				array( 'slug' => 'explorer-card', 'label' => 'Guru Blue Card', 'icon' => 'mi card_membership', 'url' => $base( 'explorer-card' ) ),
+				array( 'slug' => 'trips', 'label' => 'Trips', 'icon' => 'mi flight_takeoff', 'url' => $base( 'trips' ) ),
+				array( 'slug' => 'customer-logout', 'label' => 'Logout', 'icon' => 'mi lock_outline', 'url' => wc_logout_url() ),
+			);
+		}
+
+		// Section 3.1: Seeker (Free) — Bookmarks & Account Details only.
 		return array(
-			array( 'slug' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'icon-laptop-1', 'url' => $base( '' ) ),
 			array( 'slug' => 'my-bookmarks', 'label' => 'Bookmarks', 'icon' => 'mi bookmark_border', 'url' => $base( 'my-bookmarks' ) ),
 			array( 'slug' => 'edit-account', 'label' => 'Account Details', 'icon' => 'icon-cog-box', 'url' => $base( 'edit-account' ) ),
 			array( 'slug' => 'customer-logout', 'label' => 'Logout', 'icon' => 'mi lock_outline', 'url' => wc_logout_url() ),
@@ -302,11 +326,6 @@ class Guru_Engine_Roles {
 	 */
 	public static function filter_mylisting_user_menu( $items, $args ) {
 		if ( empty( $args->theme_location ) || 'mylisting-user-menu' !== $args->theme_location || ! is_user_logged_in() ) {
-			return $items;
-		}
-
-		// Administrators retain full access plus Seeker + Card.
-		if ( current_user_can( 'manage_options' ) ) {
 			return $items;
 		}
 
@@ -329,7 +348,7 @@ class Guru_Engine_Roles {
 	 * @return array
 	 */
 	public static function filter_wc_account_menu( $items ) {
-		if ( ! is_user_logged_in() || current_user_can( 'manage_options' ) ) {
+		if ( ! is_user_logged_in() ) {
 			return $items;
 		}
 
@@ -632,6 +651,64 @@ class Guru_Engine_Roles {
 					</tbody>
 				</table>
 			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Renders the Merchant Portal tab (Guru Partner & Administrator).
+	 */
+	public static function render_merchant_portal_tab() {
+		self::render_partner_redemptions_tab();
+	}
+
+	/**
+	 * Renders the Trips tab (Seeker Plus & Administrator).
+	 */
+	public static function render_trips_tab() {
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+		$tier = self::get_user_tier();
+		if ( ! current_user_can( 'manage_options' ) && 'seeker_plus' !== $tier ) {
+			echo '<p>Trips are available exclusively to Seeker Plus members.</p>';
+			return;
+		}
+		?>
+		<div class="guru-trips-portal" style="background:#ffffff; padding:24px; border:1px solid #e2e8f0;">
+			<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+				<div>
+					<h3 style="margin:0; color:#13266E;">My Trips</h3>
+					<p style="margin:4px 0 0; color:#64748b; font-size:13px;">Plan your Caribbean itineraries, save offerings, and track estimated spend.</p>
+				</div>
+			</div>
+			<p style="color:#475569; margin:0;">Your trip planner will appear here once configured.</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Displays the total number of listings associated with the Guru Partner / Administrator account on My Listings.
+	 */
+	public static function render_my_listings_total_banner() {
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+		$user_id  = get_current_user_id();
+		$listings = get_posts(
+			array(
+				'post_type'      => 'job_listing',
+				'post_status'    => array( 'publish', 'pending', 'draft', 'expired' ),
+				'author'         => $user_id,
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+			)
+		);
+		$total = is_array( $listings ) ? count( $listings ) : 0;
+		?>
+		<div style="margin-bottom:16px; padding:12px 16px; border:1px solid #e2e8f0; background:#ffffff; display:flex; justify-content:space-between; align-items:center;">
+			<span style="font-size:13px; color:#475569;">Listings associated with your account</span>
+			<strong style="font-size:14px; color:#13266E;">Total Listings: <?php echo (int) $total; ?></strong>
 		</div>
 		<?php
 	}
