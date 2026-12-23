@@ -28,6 +28,7 @@ class Guru_Engine_Trips {
 		add_action( 'wp_ajax_guru_trip_save_note', array( __CLASS__, 'ajax_save_day_note' ) );
 		add_action( 'wp_ajax_guru_trip_add_day', array( __CLASS__, 'ajax_add_day' ) );
 		add_action( 'wp_ajax_guru_trip_search_offerings', array( __CLASS__, 'ajax_search_offerings' ) );
+		add_action( 'wp_ajax_guru_trip_ask_guru', array( __CLASS__, 'ajax_ask_guru' ) );
 	}
 
 	/**
@@ -333,7 +334,8 @@ class Guru_Engine_Trips {
 		if ( '' === (string) get_post_meta( $trip_id, '_guru_trip_cover', true ) ) {
 			$cover = get_the_post_thumbnail_url( $listing_id, 'large' );
 			if ( ! $cover ) {
-				$cover = (string) get_post_meta( $listing_id, '_job_cover', true );
+				$raw_cover = get_post_meta( $listing_id, '_job_cover', true );
+				$cover     = is_array( $raw_cover ) ? (string) reset( $raw_cover ) : (string) $raw_cover;
 			}
 			if ( $cover ) {
 				update_post_meta( $trip_id, '_guru_trip_cover', esc_url_raw( $cover ) );
@@ -346,7 +348,7 @@ class Guru_Engine_Trips {
 
 		wp_send_json_success(
 			array(
-				'trip'       => self::format_trip_data( get_post( $trip_id ) ),
+				'trip'       => self::get_enriched_trip_data( get_post( $trip_id ) ),
 				'day_number' => isset( $days[ $day_index ]['day_number'] ) ? (int) $days[ $day_index ]['day_number'] : ( $day_index + 1 ),
 				'trips_url'  => $trips_url,
 			)
@@ -962,6 +964,39 @@ class Guru_Engine_Trips {
 	}
 
 	/**
+	 * AJAX: Sends a "Ask a Guru to refine this trip" request to the site concierge/admin.
+	 */
+	public static function ajax_ask_guru() {
+		check_ajax_referer( 'guru_trips_nonce', 'nonce' );
+		if ( ! self::user_can_use_trips() ) {
+			wp_send_json_error( array( 'message' => 'Unauthorized.' ), 403 );
+		}
+
+		$trip_id   = isset( $_POST['trip_id'] ) ? absint( $_POST['trip_id'] ) : 0;
+		$trip_post = self::get_owned_trip_or_die( $trip_id );
+		$message   = isset( $_POST['message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) : '';
+		$user      = wp_get_current_user();
+		$trip      = self::format_trip_data( $trip_post );
+
+		$to      = get_option( 'admin_email' );
+		$subject = sprintf( 'Trip Refinement Request: %s (%s)', $trip['title'], $user->display_name );
+		$body    = sprintf(
+			"Member: %s (%s)\nTrip: %s\nDates: %s\nDestinations: %s\nTravellers: %d\nOfferings: %d\n\nMember Notes:\n%s\n",
+			$user->display_name,
+			$user->user_email,
+			$trip['title'],
+			$trip['date_range'],
+			! empty( $trip['islands'] ) ? implode( ', ', $trip['islands'] ) : 'Caribbean',
+			$trip['travellers'],
+			$trip['offering_count'],
+			$message ? $message : '(No additional notes provided)'
+		);
+		@wp_mail( $to, $subject, $body );
+
+		wp_send_json_success( array( 'message' => 'Your request has been sent to our Caribbean Guru concierge team!' ) );
+	}
+
+	/**
 	 * Returns enriched metadata for a single listing (thumbnail, category, town, keys, lat/lng).
 	 *
 	 * @param int $listing_id Listing ID.
@@ -972,7 +1007,8 @@ class Guru_Engine_Trips {
 		$title      = get_the_title( $listing_id );
 		$thumb      = get_the_post_thumbnail_url( $listing_id, 'thumbnail' );
 		if ( ! $thumb ) {
-			$thumb = (string) get_post_meta( $listing_id, '_job_cover', true );
+			$raw_cover = get_post_meta( $listing_id, '_job_cover', true );
+			$thumb     = is_array( $raw_cover ) ? (string) reset( $raw_cover ) : (string) $raw_cover;
 		}
 		$cats     = wp_get_post_terms( $listing_id, 'job_listing_category', array( 'fields' => 'names' ) );
 		$cat_name = ( ! is_wp_error( $cats ) && ! empty( $cats ) ) ? $cats[0] : ucfirst( (string) get_post_meta( $listing_id, '_case27_listing_type', true ) ?: 'Offering' );
@@ -1138,13 +1174,14 @@ class Guru_Engine_Trips {
 			.guru-mt-start-card:hover { background: #f8fafc; border-color: #13266E; }
 			.guru-mt-modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 99999; display: none; align-items: center; justify-content: center; padding: 16px; }
 			.guru-mt-modal-backdrop.is-open { display: flex; }
-			.guru-mt-modal { background: #ffffff; width: 100%; max-width: 460px; padding: 24px; border: 1px solid #13266E; }
-			.guru-mt-modal h3 { margin: 0 0 16px; color: #13266E; font-size: 20px; }
-			.guru-mt-field { margin-bottom: 12px; }
-			.guru-mt-field label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin-bottom: 4px; }
-			.guru-mt-field input { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; font-size: 14px; }
-			.guru-mt-islands-box { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 140px; overflow-y: auto; border: 1px solid #e2e8f0; padding: 8px; }
-			.guru-mt-islands-box label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; margin: 0; }
+			.guru-mt-modal { background: #ffffff; width: 100%; max-width: 640px; padding: 28px 32px; border: 1px solid #13266E; }
+			.guru-mt-modal h3 { margin: 0 0 18px; color: #13266E; font-size: 20px; }
+			.guru-mt-field { margin-bottom: 14px; }
+			.guru-mt-field > label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin-bottom: 6px; }
+			.guru-mt-field input:not([type="checkbox"]) { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; font-size: 14px; }
+			.guru-mt-islands-box { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; max-height: 200px; overflow-y: auto; border: 1px solid #e2e8f0; padding: 12px 14px; background: #f8fafc; }
+			.guru-mt-islands-box label { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 400; color: #0f172a; text-transform: none; letter-spacing: 0; margin: 0; cursor: pointer; white-space: nowrap; }
+			.guru-mt-islands-box input[type="checkbox"] { width: 16px !important; height: 16px !important; min-width: 16px; padding: 0 !important; margin: 0 !important; flex-shrink: 0; accent-color: #13266E; cursor: pointer; }
 			@media (max-width: 900px) { .guru-mt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 			@media (max-width: 600px) { .guru-mt-grid { grid-template-columns: 1fr; } }
 		</style>
@@ -1313,6 +1350,9 @@ class Guru_Engine_Trips {
 			.guru-tp-map-tab.is-active { color: #13266E; border-bottom-color: #13266E; }
 			#guru-tp-map { width: 100%; height: 290px; background: #e2e8f0; }
 			.guru-tp-map-foot { display: flex; justify-content: space-between; font-size: 12px; color: #475569; margin-top: 10px; }
+			.guru-mt-modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 99999; display: none; align-items: center; justify-content: center; padding: 16px; }
+			.guru-mt-modal-backdrop.is-open { display: flex; }
+			.guru-mt-modal { background: #ffffff; width: 100%; max-width: 560px; padding: 26px 28px; border: 1px solid #13266E; box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22); }
 			@media (max-width: 900px) { .guru-tp-grid { grid-template-columns: 1fr; } }
 		</style>
 
@@ -1320,12 +1360,28 @@ class Guru_Engine_Trips {
 
 		<div class="guru-mt-modal-backdrop" id="guru-add-offering-modal">
 			<div class="guru-mt-modal">
-				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-					<h3 style="margin:0;color:#13266E;">Add Offering to Day</h3>
-					<button type="button" id="guru-close-ao-modal" style="background:none;border:none;font-size:22px;cursor:pointer;">&times;</button>
+				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+					<h3 style="margin:0;color:#13266E;font-size:19px;">Add Offering to Day</h3>
+					<button type="button" id="guru-close-ao-modal" style="background:none;border:none;font-size:22px;cursor:pointer;color:#64748b;">&times;</button>
 				</div>
-				<input type="text" id="guru-ao-search" placeholder="Search places, dining, experiences, events..." style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;margin-bottom:10px;" />
-				<div id="guru-ao-results" style="max-height:280px;overflow-y:auto;"></div>
+				<input type="text" id="guru-ao-search" placeholder="Search places, dining, experiences, events..." style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;margin-bottom:12px;font-size:14px;" />
+				<div id="guru-ao-results" style="max-height:300px;overflow-y:auto;"></div>
+			</div>
+		</div>
+
+		<div class="guru-mt-modal-backdrop" id="guru-ask-guru-modal">
+			<div class="guru-mt-modal">
+				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+					<h3 style="margin:0;color:#13266E;font-size:19px;">Ask a Guru to refine this trip</h3>
+					<button type="button" id="guru-close-ag-modal" style="background:none;border:none;font-size:22px;cursor:pointer;color:#64748b;">&times;</button>
+				</div>
+				<p style="font-size:13px;color:#475569;margin:0 0 12px;">Share what you'd like adjusted—dining recommendations, transfers, hidden gems, or pacing—and our Caribbean Guru team will refine <strong><?php echo esc_html( $trip['title'] ); ?></strong> for you.</p>
+				<textarea id="guru-ag-message" rows="4" placeholder="Tell us your preferences, dietary notes, or pace..." style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;margin-bottom:12px;font-size:14px;"></textarea>
+				<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+					<a href="<?php echo esc_url( home_url( '/concierge/' ) ); ?>" style="font-size:12px;color:#13266E;text-decoration:underline;">Visit Concierge Page &rarr;</a>
+					<button type="button" id="guru-ag-submit-btn" class="guru-tp-btn-navy">SEND REQUEST</button>
+				</div>
+				<div id="guru-ag-feedback" style="margin-top:10px;font-size:13px;"></div>
 			</div>
 		</div>
 
@@ -1432,7 +1488,7 @@ class Guru_Engine_Trips {
 						'</div>' +
 						'<div class="guru-tp-actions">' +
 							'<button type="button" class="guru-tp-btn-outline" id="guru-tp-share-btn">SHARE</button>' +
-							'<a href="' + esc(<?php echo wp_json_encode( home_url( '/concierge/' ) ); ?>) + '" class="guru-tp-btn-navy">ASK A GURU TO REFINE THIS TRIP</a>' +
+							'<button type="button" class="guru-tp-btn-navy" id="guru-tp-ask-guru-btn">ASK A GURU TO REFINE THIS TRIP</button>' +
 						'</div>' +
 					'</div>' +
 					'<div class="guru-tp-grid">' +
@@ -1513,6 +1569,11 @@ class Guru_Engine_Trips {
 					shareBtn.textContent = 'LINK COPIED';
 					setTimeout(function(){ shareBtn.textContent = 'SHARE'; }, 2000);
 				});
+				var askBtn = document.getElementById('guru-tp-ask-guru-btn');
+				if(askBtn) askBtn.addEventListener('click', function(){
+					var agm = document.getElementById('guru-ask-guru-modal');
+					if(agm) agm.classList.add('is-open');
+				});
 				app.querySelectorAll('.guru-tp-remove-btn').forEach(function(b){
 					b.addEventListener('click', function(){
 						postAjax('guru_trip_remove_item', { day_index: b.dataset.day, item_index: b.dataset.item }, function(data){ trip = data.trip; render(); });
@@ -1564,11 +1625,32 @@ class Guru_Engine_Trips {
 			var aoSearch = document.getElementById('guru-ao-search');
 			var aoResults = document.getElementById('guru-ao-results');
 			if(aoClose) aoClose.addEventListener('click', function(){ aoModal.classList.remove('is-open'); });
+			if(aoModal) aoModal.addEventListener('click', function(e){ if(e.target === aoModal) aoModal.classList.remove('is-open'); });
 			if(aoSearch) aoSearch.addEventListener('input', function(){ loadOfferings(aoSearch.value); });
+
+			var agModal = document.getElementById('guru-ask-guru-modal');
+			var agClose = document.getElementById('guru-close-ag-modal');
+			var agSubmit = document.getElementById('guru-ag-submit-btn');
+			if(agClose) agClose.addEventListener('click', function(){ agModal.classList.remove('is-open'); });
+			if(agModal) agModal.addEventListener('click', function(e){ if(e.target === agModal) agModal.classList.remove('is-open'); });
+			if(agSubmit) agSubmit.addEventListener('click', function(){
+				var msgEl = document.getElementById('guru-ag-message');
+				var fbEl = document.getElementById('guru-ag-feedback');
+				agSubmit.disabled = true;
+				postAjax('guru_trip_ask_guru', { message: msgEl ? msgEl.value : '' }, function(data){
+					agSubmit.disabled = false;
+					if(fbEl){
+						fbEl.style.color = '#065f46';
+						fbEl.textContent = (data && data.message) ? data.message : 'Request sent!';
+					}
+					if(msgEl) msgEl.value = '';
+				});
+			});
 
 			function openOfferingModal(q){
 				aoModal.classList.add('is-open');
 				if(aoSearch) aoSearch.value = q || '';
+				if(aoResults) aoResults.innerHTML = '<p style="color:#64748b;font-size:13px;">Loading offerings...</p>';
 				loadOfferings(q || '');
 			}
 			function loadOfferings(q){
@@ -1583,11 +1665,14 @@ class Guru_Engine_Trips {
 					aoResults.innerHTML = html || '<p style="color:#64748b;font-size:13px;">No offerings found.</p>';
 					aoResults.querySelectorAll('.guru-ao-pick').forEach(function(btn){
 						btn.addEventListener('click', function(){
+							btn.disabled = true;
+							btn.textContent = '...';
 							postAjax('guru_trip_add_item', { day_index: activeDayForOffering, listing_id: btn.dataset.id }, function(res){
 								aoModal.classList.remove('is-open');
-								trip = res.trip;
-								// Refresh enriched data on reload or simple reload for full summary:
-								window.location.reload();
+								if(res && res.trip){
+									trip = res.trip;
+									render();
+								}
 							});
 						});
 					});
