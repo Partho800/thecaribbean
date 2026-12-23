@@ -30,6 +30,7 @@ class Guru_Engine_Islands {
 		add_action( 'admin_post_guru_save_island_arrow_style', array( __CLASS__, 'handle_admin_save_arrow_style' ) );
 		add_shortcode( 'guru_explore_islands', array( __CLASS__, 'render_shortcode' ) );
 		add_filter( 'the_content', array( __CLASS__, 'filter_single_island_content' ) );
+		add_action( 'pre_get_posts', array( __CLASS__, 'filter_explore_by_handpicked' ) );
 	}
 
 	/**
@@ -459,6 +460,58 @@ class Guru_Engine_Islands {
 					<button type="button" id="guru_island_add_ev_btn" class="button" style="margin-top:8px;">+ Add Event</button>
 				</div>
 
+				<div style="border-top:1px solid #e2e8f0; padding-top:12px;">
+					<h3 style="margin:0 0 6px; font-size:14px; color:#13266E;">4. Hand-Selected Offerings (More in <?php echo $edit_post ? esc_html( $edit_post->post_title ) : 'Island'; ?> &mdash; Max 10 per category)</h3>
+					<p style="margin:0 0 10px; font-size:12px; color:#64748b;">Select up to 10 Stay, 10 Dine, 10 Experiences, and 10 Property listings recommended by the Tourism Authority.</p>
+					<?php
+					$all_listings = get_posts(
+						array(
+							'post_type'      => 'job_listing',
+							'post_status'    => 'publish',
+							'posts_per_page' => 300,
+							'orderby'        => 'title',
+							'order'          => 'ASC',
+						)
+					);
+					$handpick_cats = array(
+						'stay'        => array( 'label' => 'Stay (Max 10)', 'meta' => '_guru_island_selected_stay' ),
+						'dine'        => array( 'label' => 'Dine (Max 10)', 'meta' => '_guru_island_selected_dine' ),
+						'experiences' => array( 'label' => 'Experiences (Max 10)', 'meta' => '_guru_island_selected_experiences' ),
+						'property'    => array( 'label' => 'Property (Max 10)', 'meta' => '_guru_island_selected_property' ),
+					);
+					?>
+					<div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:12px;">
+						<?php foreach ( $handpick_cats as $cat_key => $cat_cfg ) : ?>
+							<?php
+							$saved_ids = $edit_post ? get_post_meta( $edit_post->ID, $cat_cfg['meta'], true ) : array();
+							$saved_ids = is_array( $saved_ids ) ? array_map( 'intval', $saved_ids ) : array();
+							?>
+							<div class="guru-handpick-box" data-cat="<?php echo esc_attr( $cat_key ); ?>" style="border:1px solid #cbd5e1; padding:10px; background:#f8fafc;">
+								<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+									<strong><?php echo esc_html( $cat_cfg['label'] ); ?></strong>
+									<span class="guru-handpick-count" style="font-size:11px; color:#13266E; font-weight:600;"><?php echo count( $saved_ids ); ?> / 10</span>
+								</div>
+								<div style="max-height:150px; overflow-y:auto; background:#fff; border:1px solid #e2e8f0; padding:6px;">
+									<?php if ( empty( $all_listings ) ) : ?>
+										<span style="font-size:12px; color:#64748b;">No published listings found.</span>
+									<?php else : ?>
+										<?php foreach ( $all_listings as $lst ) : ?>
+											<?php $ltype = (string) get_post_meta( $lst->ID, '_case27_listing_type', true ); ?>
+											<label style="display:flex; align-items:center; gap:6px; font-size:12px; padding:3px 0; cursor:pointer;">
+												<input type="checkbox" class="guru-handpick-cb" name="handpick_<?php echo esc_attr( $cat_key ); ?>[]" value="<?php echo (int) $lst->ID; ?>" <?php checked( in_array( (int) $lst->ID, $saved_ids, true ) ); ?> />
+												<span><?php echo esc_html( $lst->post_title ); ?></span>
+												<?php if ( $ltype ) : ?>
+													<small style="color:#64748b;">(<?php echo esc_html( $ltype ); ?>)</small>
+												<?php endif; ?>
+											</label>
+										<?php endforeach; ?>
+									<?php endif; ?>
+								</div>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				</div>
+
 				<div style="display:flex; gap:10px; align-items:center;">
 					<button type="submit" class="button button-primary"><?php echo $edit_post ? 'Update Island' : 'Add Island'; ?></button>
 					<?php if ( $edit_post ) : ?>
@@ -687,6 +740,18 @@ class Guru_Engine_Islands {
 				$(this).hide();
 			});
 
+			// Enforce max 10 per hand-selected category.
+			$(document).on('change', '.guru-handpick-cb', function() {
+				var box = $(this).closest('.guru-handpick-box');
+				var checked = box.find('.guru-handpick-cb:checked');
+				if (checked.length > 10) {
+					$(this).prop('checked', false);
+					alert('You can select at most 10 offerings for this category.');
+					return;
+				}
+				box.find('.guru-handpick-count').text(checked.length + ' / 10');
+			});
+
 			// Select All checkbox for Active Islands table.
 			$('#guru-isl-select-all').on('change', function() {
 				$('.guru-isl-row-cb').prop('checked', $(this).prop('checked'));
@@ -815,6 +880,20 @@ class Guru_Engine_Islands {
 					);
 				}
 				update_post_meta( $pid, '_guru_island_events', $events );
+
+				// Section 4.2: Save hand-selected offerings (max 10 per category).
+				$handpick_map = array(
+					'stay'        => '_guru_island_selected_stay',
+					'dine'        => '_guru_island_selected_dine',
+					'experiences' => '_guru_island_selected_experiences',
+					'property'    => '_guru_island_selected_property',
+				);
+				foreach ( $handpick_map as $cat_key => $meta_key ) {
+					$field_name = 'handpick_' . $cat_key;
+					$raw_ids    = isset( $_POST[ $field_name ] ) && is_array( $_POST[ $field_name ] ) ? array_map( 'absint', wp_unslash( $_POST[ $field_name ] ) ) : array();
+					$clean_ids  = array_slice( array_values( array_unique( array_filter( $raw_ids ) ) ), 0, 10 );
+					update_post_meta( $pid, $meta_key, $clean_ids );
+				}
 			}
 		}
 
@@ -1326,57 +1405,37 @@ class Guru_Engine_Islands {
 		<?php
 		$explore_url   = add_query_arg( 'search_location', $title, home_url( '/explore/' ) );
 		$concierge_url = home_url( '/concierge/' );
-		$alt_title     = str_ireplace( 'Saint ', 'St. ', $title );
-		$count_for     = function( $listing_types ) use ( $title, $alt_title ) {
-			global $wpdb;
-			$types        = (array) $listing_types;
-			$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
-			$like1        = '%' . $wpdb->esc_like( $title ) . '%';
-			$like2        = '%' . $wpdb->esc_like( $alt_title ) . '%';
-			$params       = array_merge( $types, array( $like1, $like2, $like1, $like2, $like1, $like1 ) );
-			return (int) $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT COUNT(DISTINCT p.ID)
-					FROM {$wpdb->posts} p
-					INNER JOIN {$wpdb->postmeta} pm_type ON pm_type.post_id = p.ID AND pm_type.meta_key = '_case27_listing_type' AND pm_type.meta_value IN ({$placeholders})
-					LEFT JOIN {$wpdb->postmeta} pm_loc ON pm_loc.post_id = p.ID AND pm_loc.meta_key = '_job_location'
-					LEFT JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
-					LEFT JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'region'
-					LEFT JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
-					WHERE p.post_type = 'job_listing'
-					AND p.post_status = 'publish'
-					AND ( t.name LIKE %s OR t.name LIKE %s OR pm_loc.meta_value LIKE %s OR pm_loc.meta_value LIKE %s OR p.post_title LIKE %s OR p.post_content LIKE %s )",
-					$params
-				)
-			);
-		};
-		$stay_cnt = str_pad( (string) $count_for( array( 'accommodation', 'hotels', 'stay', 'place' ) ), 2, '0', STR_PAD_LEFT );
-		$dine_cnt = str_pad( (string) $count_for( array( 'place', 'places', 'restaurants' ) ), 2, '0', STR_PAD_LEFT );
-		$exp_cnt  = str_pad( (string) $count_for( array( 'event', 'events', 'experiences' ) ), 2, '0', STR_PAD_LEFT );
-		$prop_cnt = str_pad( (string) $count_for( array( 'real-estate', 'property' ) ), 2, '0', STR_PAD_LEFT );
+		$sel_stay      = get_post_meta( $island_id, '_guru_island_selected_stay', true );
+		$sel_dine      = get_post_meta( $island_id, '_guru_island_selected_dine', true );
+		$sel_exp       = get_post_meta( $island_id, '_guru_island_selected_experiences', true );
+		$sel_prop      = get_post_meta( $island_id, '_guru_island_selected_property', true );
+		$stay_cnt      = str_pad( (string) ( is_array( $sel_stay ) ? count( $sel_stay ) : 0 ), 2, '0', STR_PAD_LEFT );
+		$dine_cnt      = str_pad( (string) ( is_array( $sel_dine ) ? count( $sel_dine ) : 0 ), 2, '0', STR_PAD_LEFT );
+		$exp_cnt       = str_pad( (string) ( is_array( $sel_exp ) ? count( $sel_exp ) : 0 ), 2, '0', STR_PAD_LEFT );
+		$prop_cnt      = str_pad( (string) ( is_array( $sel_prop ) ? count( $sel_prop ) : 0 ), 2, '0', STR_PAD_LEFT );
 		$more_cards    = array(
 			array(
 				'title' => 'Stay',
 				'sub'   => $stay_cnt . ' places',
-				'url'   => add_query_arg( 'type', 'place', $explore_url ),
+				'url'   => add_query_arg( array( 'type' => 'place', 'guru_island' => $island_id, 'guru_cat' => 'stay' ), $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7v11M21 18v-5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v5M3 14h18M7 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>',
 			),
 			array(
 				'title' => 'Dine',
 				'sub'   => $dine_cnt . ' places',
-				'url'   => add_query_arg( 'type', 'place', $explore_url ),
+				'url'   => add_query_arg( array( 'type' => 'place', 'guru_island' => $island_id, 'guru_cat' => 'dine' ), $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M16 3v18M16 3c2.5 0 4 2 4 5s-1.5 5-4 5"/></svg>',
 			),
 			array(
 				'title' => 'Experiences',
 				'sub'   => $exp_cnt . ' places',
-				'url'   => add_query_arg( 'type', 'event', $explore_url ),
+				'url'   => add_query_arg( array( 'type' => 'event', 'guru_island' => $island_id, 'guru_cat' => 'experiences' ), $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
 			),
 			array(
 				'title' => 'Property',
 				'sub'   => $prop_cnt . ' listings',
-				'url'   => add_query_arg( 'type', 'real-estate', $explore_url ),
+				'url'   => add_query_arg( array( 'type' => 'real-estate', 'guru_island' => $island_id, 'guru_cat' => 'property' ), $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10.5 12 3l9 7.5V21H3V10.5Z"/><path d="M9 21v-6h6v6"/></svg>',
 			),
 		);
@@ -1404,5 +1463,57 @@ class Guru_Engine_Islands {
 		</div>
 		<?php
 		return ob_get_clean();
+	}
+
+	/**
+	 * Filters Find (/explore/) queries when opened from a More in [Island] hand-selected card.
+	 *
+	 * @param WP_Query $query Current query.
+	 */
+	public static function filter_explore_by_handpicked( $query ) {
+		if ( is_admin() && ! wp_doing_ajax() ) {
+			return;
+		}
+		if ( 'job_listing' !== $query->get( 'post_type' ) ) {
+			return;
+		}
+
+		$island_id = isset( $_REQUEST['guru_island'] ) ? absint( $_REQUEST['guru_island'] ) : 0;
+		$cat       = isset( $_REQUEST['guru_cat'] ) ? sanitize_key( wp_unslash( $_REQUEST['guru_cat'] ) ) : '';
+
+		if ( ( ! $island_id || ! $cat ) && ! empty( $_SERVER['HTTP_REFERER'] ) ) {
+			$ref_q = wp_parse_url( wp_unslash( $_SERVER['HTTP_REFERER'] ), PHP_URL_QUERY );
+			if ( is_string( $ref_q ) && '' !== $ref_q ) {
+				parse_str( $ref_q, $ref_args );
+				if ( ! $island_id && ! empty( $ref_args['guru_island'] ) ) {
+					$island_id = absint( $ref_args['guru_island'] );
+				}
+				if ( '' === $cat && ! empty( $ref_args['guru_cat'] ) ) {
+					$cat = sanitize_key( $ref_args['guru_cat'] );
+				}
+			}
+		}
+
+		if ( $island_id <= 0 || '' === $cat ) {
+			return;
+		}
+
+		$meta_map = array(
+			'stay'        => '_guru_island_selected_stay',
+			'dine'        => '_guru_island_selected_dine',
+			'experiences' => '_guru_island_selected_experiences',
+			'property'    => '_guru_island_selected_property',
+		);
+		if ( ! isset( $meta_map[ $cat ] ) ) {
+			return;
+		}
+
+		$selected = get_post_meta( $island_id, $meta_map[ $cat ], true );
+		$selected = is_array( $selected ) ? array_values( array_filter( array_map( 'absint', $selected ) ) ) : array();
+		if ( ! empty( $selected ) ) {
+			$query->set( 'post__in', $selected );
+		} else {
+			$query->set( 'post__in', array( 0 ) );
+		}
 	}
 }
