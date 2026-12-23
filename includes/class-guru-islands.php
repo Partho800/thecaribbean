@@ -437,15 +437,16 @@ class Guru_Engine_Islands {
 					);
 					?>
 					<div id="guru_island_events_rows" style="display:grid; gap:6px; margin-top:6px;">
-						<?php foreach ( $edit_events as $ev ) : ?>
-							<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:60px 70px 1.2fr 1.2fr 1fr 1.2fr auto; gap:6px; align-items:center;">
+						<?php foreach ( $edit_events as $ev_idx => $ev ) : ?>
+							<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:56px 64px 1.1fr 1fr 0.9fr 1fr 1fr auto auto auto; gap:6px; align-items:center;">
 								<input type="date" class="guru-admin-ev-date-picker" tabindex="-1" style="position:absolute; left:0; top:0; opacity:0; pointer-events:none; width:1px; height:1px;" />
 								<input type="text" name="ev_day[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="Day" value="<?php echo esc_attr( isset( $ev['day'] ) ? $ev['day'] : '' ); ?>" style="cursor:pointer; background:#fff;" />
 								<input type="text" name="ev_month[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="MON" value="<?php echo esc_attr( isset( $ev['month'] ) ? $ev['month'] : '' ); ?>" style="cursor:pointer; background:#fff;" />
 								<input type="text" name="ev_title[]" placeholder="Event Name" value="<?php echo esc_attr( isset( $ev['title'] ) ? $ev['title'] : '' ); ?>" />
 								<input type="text" name="ev_venue[]" placeholder="Venue · Town" value="<?php echo esc_attr( isset( $ev['venue'] ) ? $ev['venue'] : '' ); ?>" />
 								<?php $ev_lbl = isset( $ev['label'] ) ? $ev['label'] : 'TICKETS'; ?>
-								<input type="text" name="ev_label[]" placeholder="Tickets Text (e.g. TICKETS)" value="<?php echo esc_attr( $ev_lbl ); ?>" />
+								<input type="text" name="ev_label[]" placeholder="Tickets Text" value="<?php echo esc_attr( $ev_lbl ); ?>" />
+								<input type="url" name="ev_url[]" placeholder="Tickets URL (optional)" value="<?php echo esc_attr( isset( $ev['url'] ) ? $ev['url'] : '' ); ?>" />
 								<?php $sel_lid = isset( $ev['listing_id'] ) ? (int) $ev['listing_id'] : 0; ?>
 								<select name="ev_listing_id[]" title="Event Listing (for View &amp; Find)">
 									<option value="0">Auto-create Event Listing</option>
@@ -453,6 +454,16 @@ class Guru_Engine_Islands {
 										<option value="<?php echo (int) $el->ID; ?>" <?php selected( $sel_lid, (int) $el->ID ); ?>><?php echo esc_html( $el->post_title ); ?></option>
 									<?php endforeach; ?>
 								</select>
+								<?php $ev_img = isset( $ev['image'] ) ? (string) $ev['image'] : ''; ?>
+								<div style="display:flex; align-items:center; gap:4px;">
+									<input type="hidden" name="ev_image[]" class="guru-admin-ev-img-input" value="<?php echo esc_attr( $ev_img ); ?>" />
+									<button type="button" class="button button-small guru-admin-ev-img-btn" title="Featured Event Image"><?php echo $ev_img ? 'Img ✓' : 'Image'; ?></button>
+								</div>
+								<label title="Featured event for this month" style="display:inline-flex; align-items:center; gap:4px; font-size:11px; white-space:nowrap; cursor:pointer;">
+									<input type="hidden" name="ev_featured[]" class="guru-admin-ev-feat-val" value="<?php echo ! empty( $ev['featured'] ) ? '1' : '0'; ?>" />
+									<input type="checkbox" class="guru-admin-ev-feat-cb" <?php checked( ! empty( $ev['featured'] ) ); ?> />
+									<span>Feat</span>
+								</label>
 								<button type="button" class="button guru-admin-ev-remove">&times;</button>
 							</div>
 						<?php endforeach; ?>
@@ -669,17 +680,59 @@ class Guru_Engine_Islands {
 			});
 
 			$('#guru_island_add_ev_btn').on('click', function() {
-				var row = '<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:60px 70px 1.2fr 1.2fr 1fr 1.2fr auto; gap:6px; align-items:center;">'
+				var row = '<div class="guru-admin-ev-row" style="position:relative; display:grid; grid-template-columns:56px 64px 1.1fr 1fr 0.9fr 1fr 1fr auto auto auto; gap:6px; align-items:center;">'
 					+ '<input type="date" class="guru-admin-ev-date-picker" tabindex="-1" style="position:absolute; left:0; top:0; opacity:0; pointer-events:none; width:1px; height:1px;" />'
 					+ '<input type="text" name="ev_day[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="Day" style="cursor:pointer; background:#fff;" />'
 					+ '<input type="text" name="ev_month[]" class="guru-admin-ev-pick-trigger" readonly title="Click to select date" placeholder="MON" style="cursor:pointer; background:#fff;" />'
 					+ '<input type="text" name="ev_title[]" placeholder="Event Name" />'
 					+ '<input type="text" name="ev_venue[]" placeholder="Venue · Town" />'
-					+ '<input type="text" name="ev_label[]" placeholder="Tickets Text (e.g. TICKETS)" value="TICKETS" />'
+					+ '<input type="text" name="ev_label[]" placeholder="Tickets Text" value="TICKETS" />'
+					+ '<input type="url" name="ev_url[]" placeholder="Tickets URL (optional)" />'
 					+ '<select name="ev_listing_id[]"><option value="0">Auto-create Event Listing</option></select>'
+					+ '<div style="display:flex; align-items:center; gap:4px;"><input type="hidden" name="ev_image[]" class="guru-admin-ev-img-input" value="" /><button type="button" class="button button-small guru-admin-ev-img-btn" title="Featured Event Image">Image</button></div>'
+					+ '<label title="Featured event for this month" style="display:inline-flex; align-items:center; gap:4px; font-size:11px; white-space:nowrap; cursor:pointer;"><input type="hidden" name="ev_featured[]" class="guru-admin-ev-feat-val" value="0" /><input type="checkbox" class="guru-admin-ev-feat-cb" /><span>Feat</span></label>'
 					+ '<button type="button" class="button guru-admin-ev-remove">&times;</button>'
 					+ '</div>';
 				$('#guru_island_events_rows').append(row);
+			});
+
+			// Enforce 1 featured event per month in admin table.
+			$(document).on('change', '.guru-admin-ev-feat-cb', function() {
+				var row = $(this).closest('.guru-admin-ev-row');
+				var isChecked = $(this).prop('checked');
+				row.find('.guru-admin-ev-feat-val').val(isChecked ? '1' : '0');
+				if (isChecked) {
+					var mon = $.trim(row.find('input[name="ev_month[]"]').val()).toUpperCase();
+					if (mon) {
+						$('#guru_island_events_rows .guru-admin-ev-row').not(row).each(function() {
+							var otherMon = $.trim($(this).find('input[name="ev_month[]"]').val()).toUpperCase();
+							if (otherMon === mon) {
+								$(this).find('.guru-admin-ev-feat-cb').prop('checked', false);
+								$(this).find('.guru-admin-ev-feat-val').val('0');
+							}
+						});
+					}
+				}
+			});
+
+			// Per-event featured image picker.
+			$(document).on('click', '.guru-admin-ev-img-btn', function(e) {
+				e.preventDefault();
+				var btn = $(this);
+				var row = btn.closest('.guru-admin-ev-row');
+				var evFrame = wp.media({
+					title: 'Select Featured Event Image',
+					button: { text: 'Use This Image' },
+					multiple: false
+				});
+				evFrame.on('select', function() {
+					var att = evFrame.state().get('selection').first().toJSON();
+					if (att && att.url) {
+						row.find('.guru-admin-ev-img-input').val(att.url);
+						btn.text('Img ✓');
+					}
+				});
+				evFrame.open();
 			});
 
 			var monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -859,23 +912,35 @@ class Guru_Engine_Islands {
 				$ev_titles      = isset( $_POST['ev_title'] ) && is_array( $_POST['ev_title'] ) ? wp_unslash( $_POST['ev_title'] ) : array();
 				$ev_venues      = isset( $_POST['ev_venue'] ) && is_array( $_POST['ev_venue'] ) ? wp_unslash( $_POST['ev_venue'] ) : array();
 				$ev_labels      = isset( $_POST['ev_label'] ) && is_array( $_POST['ev_label'] ) ? wp_unslash( $_POST['ev_label'] ) : array();
+				$ev_urls        = isset( $_POST['ev_url'] ) && is_array( $_POST['ev_url'] ) ? wp_unslash( $_POST['ev_url'] ) : array();
+				$ev_images      = isset( $_POST['ev_image'] ) && is_array( $_POST['ev_image'] ) ? wp_unslash( $_POST['ev_image'] ) : array();
+				$ev_featured    = isset( $_POST['ev_featured'] ) && is_array( $_POST['ev_featured'] ) ? wp_unslash( $_POST['ev_featured'] ) : array();
 				$ev_listing_ids = isset( $_POST['ev_listing_id'] ) && is_array( $_POST['ev_listing_id'] ) ? array_map( 'absint', wp_unslash( $_POST['ev_listing_id'] ) ) : array();
 				$events         = array();
+				$seen_feat_mon  = array();
 				foreach ( $ev_titles as $idx => $ev_t ) {
 					$ev_t = sanitize_text_field( $ev_t );
 					if ( '' === $ev_t ) {
 						continue;
 					}
+					$mon           = strtoupper( sanitize_text_field( isset( $ev_months[ $idx ] ) ? $ev_months[ $idx ] : 'MON' ) );
 					$lbl           = isset( $ev_labels[ $idx ] ) ? sanitize_text_field( $ev_labels[ $idx ] ) : '';
 					$venue_str     = sanitize_text_field( isset( $ev_venues[ $idx ] ) ? $ev_venues[ $idx ] : '' );
 					$sel_lid       = isset( $ev_listing_ids[ $idx ] ) ? (int) $ev_listing_ids[ $idx ] : 0;
 					$ev_listing_id = self::ensure_event_listing_id( $ev_t, $venue_str, $name, $sel_lid );
+					$is_feat       = ! empty( $ev_featured[ $idx ] ) && '1' === (string) $ev_featured[ $idx ] && ! isset( $seen_feat_mon[ $mon ] );
+					if ( $is_feat ) {
+						$seen_feat_mon[ $mon ] = true;
+					}
 					$events[]      = array(
 						'day'        => sanitize_text_field( isset( $ev_days[ $idx ] ) ? $ev_days[ $idx ] : '00' ),
-						'month'      => strtoupper( sanitize_text_field( isset( $ev_months[ $idx ] ) ? $ev_months[ $idx ] : 'MON' ) ),
+						'month'      => $mon,
 						'title'      => $ev_t,
 						'venue'      => $venue_str,
 						'label'      => $lbl !== '' ? $lbl : 'TICKETS',
+						'url'        => esc_url_raw( isset( $ev_urls[ $idx ] ) ? $ev_urls[ $idx ] : '' ),
+						'image'      => esc_url_raw( isset( $ev_images[ $idx ] ) ? $ev_images[ $idx ] : '' ),
+						'featured'   => $is_feat ? '1' : '0',
 						'listing_id' => $ev_listing_id,
 					);
 				}
@@ -1306,6 +1371,34 @@ class Guru_Engine_Islands {
 				<?php endif; ?>
 
 				<div class="guru-isl-events-grid">
+					<?php
+					$featured_map = array(
+						'ALL' => array(
+							'image'      => '',
+							'meta'       => $flag_meta,
+							'title'      => $flag_title,
+							'ticket_url' => $flag_url ?: '#',
+							'view_url'   => '',
+						),
+					);
+					foreach ( $events_list as $ev ) {
+						$ev_m   = ! empty( $ev['month'] ) ? strtoupper( $ev['month'] ) : 'MON';
+						$ev_d   = ! empty( $ev['day'] ) ? $ev['day'] : '00';
+						$ev_v   = ! empty( $ev['venue'] ) ? $ev['venue'] : '';
+						$ev_lid = isset( $ev['listing_id'] ) ? (int) $ev['listing_id'] : 0;
+						$ev_vu  = $ev_lid > 0 ? get_permalink( $ev_lid ) : '';
+						$entry  = array(
+							'image'      => ! empty( $ev['image'] ) ? $ev['image'] : '',
+							'meta'       => trim( $ev_d . ' ' . $ev_m . ( $ev_v ? ' · ' . $ev_v : '' ) ),
+							'title'      => $ev['title'],
+							'ticket_url' => ! empty( $ev['url'] ) ? $ev['url'] : ( $ev_vu ?: '#' ),
+							'view_url'   => $ev_vu,
+						);
+						if ( ! isset( $featured_map[ $ev_m ] ) || ! empty( $ev['featured'] ) ) {
+							$featured_map[ $ev_m ] = $entry;
+						}
+					}
+					?>
 					<div class="guru-isl-flagship-col">
 						<div class="guru-isl-gal-carousel">
 							<div class="guru-isl-gal-track">
@@ -1321,20 +1414,21 @@ class Guru_Engine_Islands {
 									</div>
 								<?php endif; ?>
 							</div>
+							<img src="" alt="" class="guru-isl-month-feat-img" style="display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:2;" />
 							<?php if ( count( $gallery ) > 1 ) : ?>
 								<button type="button" class="guru-isl-gal-arrow is-prev" aria-label="Previous image">&lsaquo;</button>
 								<button type="button" class="guru-isl-gal-arrow is-next" aria-label="Next image">&rsaquo;</button>
 							<?php endif; ?>
 						</div>
-						<?php if ( '' !== $flag_meta ) : ?>
-							<div class="guru-isl-flagship-meta"><?php echo esc_html( $flag_meta ); ?></div>
-						<?php endif; ?>
-						<?php if ( '' !== $flag_title ) : ?>
-							<h3 class="guru-isl-flagship-title"><?php echo esc_html( $flag_title ); ?></h3>
-						<?php endif; ?>
-						<?php if ( '' !== $flag_title ) : ?>
-							<a href="<?php echo esc_url( $flag_url ?: '#' ); ?>" class="guru-isl-tickets-btn">GET TICKETS</a>
-						<?php endif; ?>
+						<div class="guru-isl-flagship-meta" style="<?php echo '' === $flag_meta ? 'display:none;' : ''; ?>"><?php echo esc_html( $flag_meta ); ?></div>
+						<h3 class="guru-isl-flagship-title" style="<?php echo '' === $flag_title ? 'display:none;' : ''; ?>"><?php echo esc_html( $flag_title ); ?></h3>
+						<div class="guru-isl-flagship-actions" style="display:flex; align-items:center; gap:16px;">
+							<a href="<?php echo esc_url( $flag_url ?: '#' ); ?>" class="guru-isl-tickets-btn" style="<?php echo '' === $flag_title ? 'display:none;' : ''; ?>">GET TICKETS</a>
+							<a href="#" class="guru-isl-ev-view-link guru-isl-flagship-view" style="display:none;" title="View Event">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+								<span>VIEW EVENT</span>
+							</a>
+						</div>
 					</div>
 
 					<?php if ( ! empty( $events_list ) ) : ?>
@@ -1388,6 +1482,13 @@ class Guru_Engine_Islands {
 						track.scrollBy({ left: track.clientWidth, behavior: 'smooth' });
 					});
 				}
+				var featuredMap = <?php echo wp_json_encode( $featured_map ); ?>;
+				var featImgEl   = root.querySelector('.guru-isl-month-feat-img');
+				var featMetaEl  = root.querySelector('.guru-isl-flagship-meta');
+				var featTitleEl = root.querySelector('.guru-isl-flagship-title');
+				var featTickEl  = root.querySelector('.guru-isl-tickets-btn');
+				var featViewEl  = root.querySelector('.guru-isl-flagship-view');
+
 				root.querySelectorAll('.guru-isl-month-btn').forEach(function(btn) {
 					btn.addEventListener('click', function() {
 						root.querySelectorAll('.guru-isl-month-btn').forEach(function(b) { b.classList.remove('is-active'); });
@@ -1396,6 +1497,37 @@ class Guru_Engine_Islands {
 						root.querySelectorAll('.guru-isl-ev-row').forEach(function(row) {
 							row.style.display = (m === 'ALL' || row.getAttribute('data-month') === m) ? '' : 'none';
 						});
+						var f = featuredMap[m] || featuredMap['ALL'];
+						if (f) {
+							if (featImgEl) {
+								if (f.image) {
+									featImgEl.src = f.image;
+									featImgEl.style.display = 'block';
+								} else {
+									featImgEl.style.display = 'none';
+								}
+							}
+							if (featMetaEl) {
+								featMetaEl.textContent = f.meta || '';
+								featMetaEl.style.display = f.meta ? '' : 'none';
+							}
+							if (featTitleEl) {
+								featTitleEl.textContent = f.title || '';
+								featTitleEl.style.display = f.title ? '' : 'none';
+							}
+							if (featTickEl) {
+								featTickEl.href = f.ticket_url || '#';
+								featTickEl.style.display = f.title ? '' : 'none';
+							}
+							if (featViewEl) {
+								if (f.view_url) {
+									featViewEl.href = f.view_url;
+									featViewEl.style.display = '';
+								} else {
+									featViewEl.style.display = 'none';
+								}
+							}
+						}
 					});
 				});
 			})();
