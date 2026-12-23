@@ -401,13 +401,6 @@ class Guru_Engine_Frontend {
 									btn.disabled = true;
 									btn.className = 'guru-ed-btn-muted';
 									btn.textContent = 'Redeemed';
-									var tabCounter = document.getElementById('guru-keys-tab-counter');
-									if (tabCounter) {
-										var tNum = parseInt(tabCounter.textContent, 10);
-										if (!isNaN(tNum)) {
-											tabCounter.textContent = Math.max(0, tNum - 1);
-										}
-									}
 									if (banner) {
 										banner.textContent = res.data && res.data.message ? res.data.message : 'Seeker+ Key Privilege applied for checkout.';
 										banner.style.display = 'block';
@@ -917,7 +910,7 @@ class Guru_Engine_Frontend {
 			}
 			$qty = isset( $tier['qty'] ) ? (int) $tier['qty'] : 0;
 			if ( $qty > 0 ) {
-				$total += $qty;
+				++$total;
 			}
 		}
 
