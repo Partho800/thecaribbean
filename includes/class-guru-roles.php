@@ -23,6 +23,7 @@ class Guru_Engine_Roles {
 	 */
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_roles_and_endpoints' ) );
+		add_action( 'set_user_role', array( __CLASS__, 'sync_meta_on_role_change' ), 10, 2 );
 		add_filter( 'woocommerce_get_query_vars', array( __CLASS__, 'add_query_vars' ) );
 		add_filter( 'wp_nav_menu_items', array( __CLASS__, 'filter_mylisting_user_menu' ), 20, 2 );
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'filter_wc_account_menu' ), 20 );
@@ -69,6 +70,24 @@ class Guru_Engine_Roles {
 					'upload_files'              => true,
 					'edit_posts'                => true,
 					'mylisting_can_add_listings' => true,
+				)
+			);
+		}
+		if ( null === get_role( 'seeker_plus' ) ) {
+			add_role(
+				'seeker_plus',
+				__( 'Seeker Plus', 'thecaribbean-addon' ),
+				array(
+					'read' => true,
+				)
+			);
+		}
+		if ( null === get_role( 'seeker' ) ) {
+			add_role(
+				'seeker',
+				__( 'Seeker', 'thecaribbean-addon' ),
+				array(
+					'read' => true,
 				)
 			);
 		}
@@ -129,11 +148,39 @@ class Guru_Engine_Roles {
 		}
 
 		$status = Guru_Engine_DB::get_member_status( $user_id );
-		if ( $status['valid'] ) {
+		if ( in_array( 'seeker_plus', $roles, true ) || $status['valid'] ) {
 			return 'seeker_plus';
 		}
 
 		return 'seeker';
+	}
+
+	/**
+	 * Syncs membership & partner meta when an Admin updates a user's WordPress role.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $role    New role slug.
+	 */
+	public static function sync_meta_on_role_change( $user_id, $role ) {
+		if ( ! $user_id ) {
+			return;
+		}
+		if ( 'seeker_plus' === $role ) {
+			delete_user_meta( $user_id, '_guru_partner_status' );
+			update_user_meta( $user_id, '_guru_explorer_status', 'active' );
+			if ( ! get_user_meta( $user_id, '_guru_subscription_expiry', true ) ) {
+				update_user_meta( $user_id, '_guru_subscription_expiry', gmdate( 'Y-m-d H:i:s', strtotime( '+1 year' ) ) );
+			}
+			if ( ! get_user_meta( $user_id, '_guru_card_code', true ) ) {
+				update_user_meta( $user_id, '_guru_card_code', Guru_Engine_DB::generate_unique_card_code() );
+			}
+		} elseif ( 'seeker' === $role ) {
+			delete_user_meta( $user_id, '_guru_partner_status' );
+			update_user_meta( $user_id, '_guru_explorer_status', 'inactive' );
+		} elseif ( self::PARTNER_ROLE === $role ) {
+			update_user_meta( $user_id, '_guru_partner_status', 'approved' );
+			update_user_meta( $user_id, '_guru_explorer_status', 'inactive' );
+		}
 	}
 
 	/**
