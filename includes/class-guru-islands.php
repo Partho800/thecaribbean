@@ -1417,25 +1417,25 @@ class Guru_Engine_Islands {
 			array(
 				'title' => 'Stay',
 				'sub'   => $stay_cnt . ' places',
-				'url'   => add_query_arg( array( 'type' => 'place', 'guru_island' => $island_id, 'guru_cat' => 'stay' ), $explore_url ),
+				'url'   => add_query_arg( array( 'type' => 'place', 'destination_id' => $island_id, 'offering_cat' => 'stay' ), $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7v11M21 18v-5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v5M3 14h18M7 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>',
 			),
 			array(
 				'title' => 'Dine',
 				'sub'   => $dine_cnt . ' places',
-				'url'   => add_query_arg( array( 'type' => 'place', 'guru_island' => $island_id, 'guru_cat' => 'dine' ), $explore_url ),
+				'url'   => add_query_arg( array( 'type' => 'place', 'destination_id' => $island_id, 'offering_cat' => 'dine' ), $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M16 3v18M16 3c2.5 0 4 2 4 5s-1.5 5-4 5"/></svg>',
 			),
 			array(
 				'title' => 'Experiences',
 				'sub'   => $exp_cnt . ' places',
-				'url'   => add_query_arg( array( 'type' => 'event', 'guru_island' => $island_id, 'guru_cat' => 'experiences' ), $explore_url ),
+				'url'   => add_query_arg( array( 'type' => 'event', 'destination_id' => $island_id, 'offering_cat' => 'experiences' ), $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
 			),
 			array(
 				'title' => 'Property',
 				'sub'   => $prop_cnt . ' listings',
-				'url'   => add_query_arg( array( 'type' => 'real-estate', 'guru_island' => $island_id, 'guru_cat' => 'property' ), $explore_url ),
+				'url'   => add_query_arg( array( 'type' => 'real-estate', 'destination_id' => $island_id, 'offering_cat' => 'property' ), $explore_url ),
 				'svg'   => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10.5 12 3l9 7.5V21H3V10.5Z"/><path d="M9 21v-6h6v6"/></svg>',
 			),
 		);
@@ -1478,18 +1478,18 @@ class Guru_Engine_Islands {
 			return;
 		}
 
-		$island_id = isset( $_REQUEST['guru_island'] ) ? absint( $_REQUEST['guru_island'] ) : 0;
-		$cat       = isset( $_REQUEST['guru_cat'] ) ? sanitize_key( wp_unslash( $_REQUEST['guru_cat'] ) ) : '';
+		$island_id = isset( $_REQUEST['destination_id'] ) ? absint( $_REQUEST['destination_id'] ) : 0;
+		$cat       = isset( $_REQUEST['offering_cat'] ) ? sanitize_key( wp_unslash( $_REQUEST['offering_cat'] ) ) : '';
 
 		if ( ( ! $island_id || ! $cat ) && ! empty( $_SERVER['HTTP_REFERER'] ) ) {
 			$ref_q = wp_parse_url( wp_unslash( $_SERVER['HTTP_REFERER'] ), PHP_URL_QUERY );
 			if ( is_string( $ref_q ) && '' !== $ref_q ) {
 				parse_str( $ref_q, $ref_args );
-				if ( ! $island_id && ! empty( $ref_args['guru_island'] ) ) {
-					$island_id = absint( $ref_args['guru_island'] );
+				if ( ! $island_id && ! empty( $ref_args['destination_id'] ) ) {
+					$island_id = absint( $ref_args['destination_id'] );
 				}
-				if ( '' === $cat && ! empty( $ref_args['guru_cat'] ) ) {
-					$cat = sanitize_key( $ref_args['guru_cat'] );
+				if ( '' === $cat && ! empty( $ref_args['offering_cat'] ) ) {
+					$cat = sanitize_key( $ref_args['offering_cat'] );
 				}
 			}
 		}
