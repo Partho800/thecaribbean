@@ -27,6 +27,7 @@ class Guru_Engine_Trips {
 		add_action( 'wp_ajax_guru_trip_save_cost', array( __CLASS__, 'ajax_save_item_cost' ) );
 		add_action( 'wp_ajax_guru_trip_save_note', array( __CLASS__, 'ajax_save_day_note' ) );
 		add_action( 'wp_ajax_guru_trip_add_day', array( __CLASS__, 'ajax_add_day' ) );
+		add_action( 'wp_ajax_guru_trip_remove_day', array( __CLASS__, 'ajax_remove_day' ) );
 		add_action( 'wp_ajax_guru_trip_search_offerings', array( __CLASS__, 'ajax_search_offerings' ) );
 		add_action( 'wp_ajax_guru_trip_ask_guru', array( __CLASS__, 'ajax_ask_guru' ) );
 	}
@@ -937,6 +938,36 @@ class Guru_Engine_Trips {
 	}
 
 	/**
+	 * AJAX: Removes a day from the trip itinerary (keeps at least 1 day).
+	 */
+	public static function ajax_remove_day() {
+		check_ajax_referer( 'guru_trips_nonce', 'nonce' );
+		if ( ! self::user_can_use_trips() ) {
+			wp_send_json_error( array( 'message' => 'Unauthorized.' ), 403 );
+		}
+		$trip_id   = isset( $_POST['trip_id'] ) ? absint( $_POST['trip_id'] ) : 0;
+		$day_index = isset( $_POST['day_index'] ) ? absint( $_POST['day_index'] ) : 0;
+		self::get_owned_trip_or_die( $trip_id );
+
+		$days = get_post_meta( $trip_id, '_guru_trip_days', true );
+		$days = is_array( $days ) ? array_values( $days ) : array();
+		if ( count( $days ) > 1 && isset( $days[ $day_index ] ) ) {
+			array_splice( $days, $day_index, 1 );
+			foreach ( $days as $i => &$d ) {
+				$d['day_number'] = $i + 1;
+			}
+			unset( $d );
+			update_post_meta( $trip_id, '_guru_trip_days', $days );
+			$last = end( $days );
+			if ( $last && ! empty( $last['date'] ) ) {
+				update_post_meta( $trip_id, '_guru_trip_end_date', $last['date'] );
+			}
+		}
+
+		wp_send_json_success( array( 'trip' => self::get_enriched_trip_data( get_post( $trip_id ) ) ) );
+	}
+
+	/**
 	 * AJAX: Searches published offerings (job_listing) for "+ Add Offering".
 	 */
 	public static function ajax_search_offerings() {
@@ -1458,6 +1489,7 @@ class Guru_Engine_Trips {
 								'<div style="display:flex;align-items:center;gap:14px;">' +
 									(d.island ? '<span class="guru-tp-island-pill">' + esc(d.island) + '</span>' : '') +
 									'<span class="guru-tp-day-cost">US$' + Math.round(d.day_cost) + '</span>' +
+									(trip.days.length > 1 ? '<button type="button" class="guru-tp-remove-btn guru-tp-remove-day-btn" data-day="' + dIdx + '" title="Remove Day">&times;</button>' : '') +
 								'</div>' +
 							'</div>' +
 							'<div class="guru-tp-items" data-day="' + dIdx + '">' + itemsHtml + '</div>' +
@@ -1574,7 +1606,16 @@ class Guru_Engine_Trips {
 					var agm = document.getElementById('guru-ask-guru-modal');
 					if(agm) agm.classList.add('is-open');
 				});
-				app.querySelectorAll('.guru-tp-remove-btn').forEach(function(b){
+				app.querySelectorAll('.guru-tp-remove-day-btn').forEach(function(b){
+					b.addEventListener('click', function(){
+						postAjax('guru_trip_remove_day', { day_index: b.dataset.day }, function(data){
+							if (mapFilterDay === String(b.dataset.day)) mapFilterDay = 'all';
+							trip = data.trip;
+							render();
+						});
+					});
+				});
+				app.querySelectorAll('.guru-tp-remove-btn:not(.guru-tp-remove-day-btn)').forEach(function(b){
 					b.addEventListener('click', function(){
 						postAjax('guru_trip_remove_item', { day_index: b.dataset.day, item_index: b.dataset.item }, function(data){ trip = data.trip; render(); });
 					});
