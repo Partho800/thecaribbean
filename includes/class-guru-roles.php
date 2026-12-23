@@ -32,7 +32,13 @@ class Guru_Engine_Roles {
 		add_filter( 'user_has_cap', array( __CLASS__, 'filter_user_capabilities' ), 10, 4 );
 		add_action( 'woocommerce_after_edit_account_form', array( __CLASS__, 'render_account_type_box' ) );
 		add_action( 'woocommerce_register_form_start', array( __CLASS__, 'render_register_tier_picker' ) );
-		add_action( 'woocommerce_register_form', array( __CLASS__, 'render_register_terms_checkbox' ) );
+		add_action( 'woocommerce_register_form', array( __CLASS__, 'render_register_optional_contact_fields' ), 5 );
+		add_action( 'woocommerce_register_form', array( __CLASS__, 'render_register_terms_checkbox' ), 10 );
+		add_action( 'woocommerce_created_customer', array( __CLASS__, 'save_register_optional_contact_fields' ) );
+		add_action( 'show_user_profile', array( __CLASS__, 'render_admin_user_contact_fields' ) );
+		add_action( 'edit_user_profile', array( __CLASS__, 'render_admin_user_contact_fields' ) );
+		add_action( 'personal_options_update', array( __CLASS__, 'save_admin_user_contact_fields' ) );
+		add_action( 'edit_user_profile_update', array( __CLASS__, 'save_admin_user_contact_fields' ) );
 		add_filter( 'woocommerce_registration_errors', array( __CLASS__, 'validate_register_terms' ), 10, 3 );
 		add_filter( 'woocommerce_registration_redirect', array( __CLASS__, 'redirect_seeker_plus_after_register' ), 50 );
 		add_filter( 'pre_option_woocommerce_registration_generate_password', array( __CLASS__, 'force_register_password_field' ) );
@@ -685,6 +691,100 @@ class Guru_Engine_Roles {
 		});
 		</script>
 		<?php
+	}
+
+	/**
+	 * Renders optional Telephone / WhatsApp Number and Social Media Profiles fields on the Register form.
+	 */
+	public static function render_register_optional_contact_fields() {
+		$phone_val  = isset( $_POST['guru_phone_whatsapp'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_phone_whatsapp'] ) ) : '';
+		$social_val = isset( $_POST['guru_social_profiles'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_social_profiles'] ) ) : '';
+		?>
+		<div class="form-group">
+			<input
+				type="text"
+				class="input-text"
+				name="guru_phone_whatsapp"
+				id="reg_guru_phone_whatsapp"
+				value="<?php echo esc_attr( $phone_val ); ?>"
+				placeholder="Telephone / WhatsApp Number (Optional)"
+			/>
+		</div>
+		<div class="form-group">
+			<input
+				type="text"
+				class="input-text"
+				name="guru_social_profiles"
+				id="reg_guru_social_profiles"
+				value="<?php echo esc_attr( $social_val ); ?>"
+				placeholder="Social Media Profiles e.g. Instagram, Facebook (Optional)"
+			/>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Saves optional Telephone / WhatsApp Number and Social Media Profiles on free registration.
+	 *
+	 * @param int $customer_id Newly created user ID.
+	 */
+	public static function save_register_optional_contact_fields( $customer_id ) {
+		if ( ! $customer_id ) {
+			return;
+		}
+		if ( isset( $_POST['guru_phone_whatsapp'] ) ) {
+			$phone = sanitize_text_field( wp_unslash( $_POST['guru_phone_whatsapp'] ) );
+			if ( '' !== $phone ) {
+				update_user_meta( $customer_id, '_guru_phone_whatsapp', $phone );
+				if ( '' === (string) get_user_meta( $customer_id, 'billing_phone', true ) ) {
+					update_user_meta( $customer_id, 'billing_phone', $phone );
+				}
+			}
+		}
+		if ( isset( $_POST['guru_social_profiles'] ) ) {
+			$social = sanitize_text_field( wp_unslash( $_POST['guru_social_profiles'] ) );
+			if ( '' !== $social ) {
+				update_user_meta( $customer_id, '_guru_social_profiles', $social );
+			}
+		}
+	}
+
+	/**
+	 * Displays Telephone / WhatsApp Number and Social Media Profiles on WP Admin User Profile.
+	 *
+	 * @param WP_User $user User object.
+	 */
+	public static function render_admin_user_contact_fields( $user ) {
+		?>
+		<h3>The Caribbean Guru — Contact &amp; Social Profiles</h3>
+		<table class="form-table">
+			<tr>
+				<th><label for="guru_phone_whatsapp">Telephone / WhatsApp Number</label></th>
+				<td><input type="text" name="guru_phone_whatsapp" id="guru_phone_whatsapp" value="<?php echo esc_attr( (string) get_user_meta( $user->ID, '_guru_phone_whatsapp', true ) ); ?>" class="regular-text" /></td>
+			</tr>
+			<tr>
+				<th><label for="guru_social_profiles">Social Media Profiles</label></th>
+				<td><input type="text" name="guru_social_profiles" id="guru_social_profiles" value="<?php echo esc_attr( (string) get_user_meta( $user->ID, '_guru_social_profiles', true ) ); ?>" class="regular-text" /></td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Saves Telephone / WhatsApp Number and Social Media Profiles from WP Admin User Profile.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public static function save_admin_user_contact_fields( $user_id ) {
+		if ( ! current_user_can( 'edit_user', $user_id ) ) {
+			return;
+		}
+		if ( isset( $_POST['guru_phone_whatsapp'] ) ) {
+			update_user_meta( $user_id, '_guru_phone_whatsapp', sanitize_text_field( wp_unslash( $_POST['guru_phone_whatsapp'] ) ) );
+		}
+		if ( isset( $_POST['guru_social_profiles'] ) ) {
+			update_user_meta( $user_id, '_guru_social_profiles', sanitize_text_field( wp_unslash( $_POST['guru_social_profiles'] ) ) );
+		}
 	}
 
 	/**

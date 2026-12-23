@@ -283,6 +283,13 @@ class Guru_Engine_WooCommerce {
 									'role'         => 'customer',
 								)
 							);
+							if ( ! empty( $pending['phone_whatsapp'] ) ) {
+								update_user_meta( $user_id, '_guru_phone_whatsapp', sanitize_text_field( $pending['phone_whatsapp'] ) );
+								update_user_meta( $user_id, 'billing_phone', sanitize_text_field( $pending['phone_whatsapp'] ) );
+							}
+							if ( ! empty( $pending['social_profiles'] ) ) {
+								update_user_meta( $user_id, '_guru_social_profiles', sanitize_text_field( $pending['social_profiles'] ) );
+							}
 							if ( ! is_user_logged_in() && function_exists( 'wc_set_customer_auth_cookie' ) ) {
 								wc_set_customer_auth_cookie( $user_id );
 							}
@@ -397,6 +404,9 @@ class Guru_Engine_WooCommerce {
 			return;
 		}
 
+		$phone_wa   = isset( $_POST['guru_phone_whatsapp'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_phone_whatsapp'] ) ) : '';
+		$social     = isset( $_POST['guru_social_profiles'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_social_profiles'] ) ) : '';
+
 		if ( null === WC()->session ) {
 			WC()->initialize_session();
 		}
@@ -404,10 +414,12 @@ class Guru_Engine_WooCommerce {
 		WC()->session->set(
 			'guru_pending_seeker_plus',
 			array(
-				'first_name' => $first_name,
-				'last_name'  => $last_name,
-				'email'      => $email,
-				'password'   => $password,
+				'first_name'      => $first_name,
+				'last_name'       => $last_name,
+				'email'           => $email,
+				'password'        => $password,
+				'phone_whatsapp'  => $phone_wa,
+				'social_profiles' => $social,
 			)
 		);
 
