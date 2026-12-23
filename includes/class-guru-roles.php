@@ -703,8 +703,12 @@ class Guru_Engine_Roles {
 		<style>
 		#reg_guru_phone_whatsapp::placeholder,
 		#reg_guru_social_profiles::placeholder {
-			font-size: 13px;
-			opacity: 0.75;
+			font-size: 10px !important;
+			font-weight: 600 !important;
+			letter-spacing: 0.14em !important;
+			text-transform: uppercase !important;
+			color: #64748b !important;
+			opacity: 1 !important;
 		}
 		</style>
 		<div class="form-group">
