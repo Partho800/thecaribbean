@@ -28,6 +28,7 @@ class Guru_Engine_Trips {
 		add_action( 'wp_ajax_guru_trip_save_note', array( __CLASS__, 'ajax_save_day_note' ) );
 		add_action( 'wp_ajax_guru_trip_add_day', array( __CLASS__, 'ajax_add_day' ) );
 		add_action( 'wp_ajax_guru_trip_remove_day', array( __CLASS__, 'ajax_remove_day' ) );
+		add_action( 'wp_ajax_guru_trip_save_all', array( __CLASS__, 'ajax_save_all' ) );
 		add_action( 'wp_ajax_guru_trip_search_offerings', array( __CLASS__, 'ajax_search_offerings' ) );
 		add_action( 'wp_ajax_guru_trip_ask_guru', array( __CLASS__, 'ajax_ask_guru' ) );
 	}
@@ -975,11 +976,13 @@ class Guru_Engine_Trips {
 		if ( ! self::user_can_use_trips() ) {
 			wp_send_json_error( array( 'message' => 'Unauthorized.' ), 403 );
 		}
-		$q    = isset( $_POST['q'] ) ? sanitize_text_field( wp_unslash( $_POST['q'] ) ) : '';
+		$q          = isset( $_POST['q'] ) ? sanitize_text_field( wp_unslash( $_POST['q'] ) ) : '';
+		$trip_id    = isset( $_POST['trip_id'] ) ? absint( $_POST['trip_id'] ) : 0;
+		$travellers = $trip_id > 0 ? max( 1, (int) get_post_meta( $trip_id, '_guru_trip_travellers', true ) ?: 2 ) : 2;
 		$args = array(
 			'post_type'      => 'job_listing',
 			'post_status'    => 'publish',
-			'posts_per_page' => 20,
+			'posts_per_page' => '' === $q ? 50 : 25,
 			'orderby'        => 'title',
 			'order'          => 'ASC',
 		);
@@ -989,9 +992,71 @@ class Guru_Engine_Trips {
 		$posts = get_posts( $args );
 		$out   = array();
 		foreach ( $posts as $p ) {
-			$out[] = self::get_listing_summary( $p->ID );
+			$summary = self::get_listing_summary( $p->ID );
+			$cost    = self::extract_listing_default_cost( $p->ID, $travellers );
+			$out[]   = array_merge( $summary, $cost );
 		}
 		wp_send_json_success( array( 'items' => $out ) );
+	}
+
+	/**
+	 * AJAX: Saves the entire Trip Planner state (days, items, costs, notes) in one fast request.
+	 */
+	public static function ajax_save_all() {
+		check_ajax_referer( 'guru_trips_nonce', 'nonce' );
+		if ( ! self::user_can_use_trips() ) {
+			wp_send_json_error( array( 'message' => 'Unauthorized.' ), 403 );
+		}
+		$trip_id   = isset( $_POST['trip_id'] ) ? absint( $_POST['trip_id'] ) : 0;
+		self::get_owned_trip_or_die( $trip_id );
+
+		$raw_json = isset( $_POST['days_json'] ) ? wp_unslash( $_POST['days_json'] ) : '[]';
+		$decoded  = json_decode( $raw_json, true );
+		if ( ! is_array( $decoded ) || empty( $decoded ) ) {
+			wp_send_json_error( array( 'message' => 'Invalid trip data.' ), 400 );
+		}
+
+		$clean_days  = array();
+		$first_thumb = '';
+		foreach ( array_values( $decoded ) as $i => $d ) {
+			$items = array();
+			if ( ! empty( $d['items'] ) && is_array( $d['items'] ) ) {
+				foreach ( $d['items'] as $it ) {
+					$lid = isset( $it['listing_id'] ) ? absint( $it['listing_id'] ) : 0;
+					if ( ! $lid ) {
+						continue;
+					}
+					if ( '' === $first_thumb && ! empty( $it['thumb'] ) ) {
+						$first_thumb = esc_url_raw( $it['thumb'] );
+					}
+					$has_cost = isset( $it['cost_usd'] ) && null !== $it['cost_usd'] && '' !== $it['cost_usd'] && is_numeric( $it['cost_usd'] );
+					$items[]  = array(
+						'listing_id'  => $lid,
+						'cost_usd'    => $has_cost ? max( 0, round( (float) $it['cost_usd'], 2 ) ) : null,
+						'cost_source' => isset( $it['cost_source'] ) ? sanitize_key( $it['cost_source'] ) : ( $has_cost ? 'user' : 'none' ),
+						'cost_basis'  => isset( $it['cost_basis'] ) ? sanitize_text_field( $it['cost_basis'] ) : '',
+					);
+				}
+			}
+			$clean_days[] = array(
+				'day_number' => $i + 1,
+				'date'       => isset( $d['date'] ) ? sanitize_text_field( $d['date'] ) : '',
+				'island'     => isset( $d['island'] ) ? sanitize_text_field( $d['island'] ) : '',
+				'note'       => isset( $d['note'] ) ? sanitize_textarea_field( $d['note'] ) : '',
+				'items'      => $items,
+			);
+		}
+
+		update_post_meta( $trip_id, '_guru_trip_days', $clean_days );
+		$last = end( $clean_days );
+		if ( $last && ! empty( $last['date'] ) ) {
+			update_post_meta( $trip_id, '_guru_trip_end_date', $last['date'] );
+		}
+		if ( '' === (string) get_post_meta( $trip_id, '_guru_trip_cover', true ) && '' !== $first_thumb ) {
+			update_post_meta( $trip_id, '_guru_trip_cover', $first_thumb );
+		}
+
+		wp_send_json_success( array( 'trip' => self::get_enriched_trip_data( get_post( $trip_id ) ) ) );
 	}
 
 	/**
@@ -1427,6 +1492,45 @@ class Guru_Engine_Trips {
 			var activeDayForOffering = 0;
 			var leafletMap = null;
 			var leafletLayer = null;
+			var hasUnsaved = false;
+			var saveLabel = 'SAVE TRIP';
+			var cachedOfferings = null;
+
+			function recalcTrip(){
+				var total = 0, missing = 0, keys = 0, count = 0, pos = 0;
+				trip.days.forEach(function(d, idx){
+					d.index = idx;
+					d.day_number = idx + 1;
+					var dCost = 0;
+					(d.items || []).forEach(function(it, iIdx){
+						pos++;
+						count++;
+						it.item_index = iIdx;
+						it.position = pos;
+						if(it.cost_usd !== null && it.cost_usd !== undefined && it.cost_usd !== ''){
+							var v = Number(it.cost_usd) || 0;
+							dCost += v;
+							total += v;
+						} else {
+							missing++;
+						}
+						if(it.keys_available) keys++;
+					});
+					d.day_cost = Math.round(dCost * 100) / 100;
+				});
+				trip.offering_count = count;
+				trip.total_cost = Math.round(total * 100) / 100;
+				trip.per_person_cost = Math.round((total / Math.max(1, trip.travellers || 2)) * 100) / 100;
+				trip.missing_cost_count = missing;
+				trip.keys_count = keys;
+			}
+
+			function markDirty(){
+				hasUnsaved = true;
+				saveLabel = 'SAVE CHANGES *';
+				recalcTrip();
+				render();
+			}
 
 			function esc(s){
 				return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -1519,8 +1623,9 @@ class Guru_Engine_Trips {
 							'<div class="guru-tp-sub">' + esc(trip.date_range + ' · ' + destStr + ' · ' + trip.offering_count + ' ' + (trip.offering_count === 1 ? 'offering' : 'offerings')) + '</div>' +
 						'</div>' +
 						'<div class="guru-tp-actions">' +
+							'<button type="button" class="guru-tp-btn-navy" id="guru-tp-save-btn" style="' + (hasUnsaved ? 'background:#0f766e;border-color:#0f766e;' : '') + '">' + esc(saveLabel) + '</button>' +
 							'<button type="button" class="guru-tp-btn-outline" id="guru-tp-share-btn">SHARE</button>' +
-							'<button type="button" class="guru-tp-btn-navy" id="guru-tp-ask-guru-btn">ASK A GURU TO REFINE THIS TRIP</button>' +
+							'<button type="button" class="guru-tp-btn-outline" id="guru-tp-ask-guru-btn">ASK A GURU TO REFINE THIS TRIP</button>' +
 						'</div>' +
 					'</div>' +
 					'<div class="guru-tp-grid">' +
@@ -1591,9 +1696,43 @@ class Guru_Engine_Trips {
 				app.querySelectorAll('.guru-tp-map-tab').forEach(function(b){
 					b.addEventListener('click', function(){ mapFilterDay = b.dataset.mapday; render(); });
 				});
+				var saveBtn = document.getElementById('guru-tp-save-btn');
+				if(saveBtn) saveBtn.addEventListener('click', function(){
+					saveBtn.disabled = true;
+					saveBtn.textContent = 'SAVING...';
+					postAjax('guru_trip_save_all', { days_json: JSON.stringify(trip.days) }, function(data){
+						if(data && data.trip){
+							trip = data.trip;
+						}
+						hasUnsaved = false;
+						saveLabel = 'SAVED ✓';
+						render();
+						setTimeout(function(){
+							if(!hasUnsaved){ saveLabel = 'SAVE TRIP'; render(); }
+						}, 2000);
+					});
+				});
 				var addDayBtn = document.getElementById('guru-tp-add-day-btn');
 				if(addDayBtn) addDayBtn.addEventListener('click', function(){
-					postAjax('guru_trip_add_day', {}, function(data){ trip = data.trip; render(); });
+					var last = trip.days.length ? trip.days[trip.days.length - 1] : null;
+					var nextDateStr = '', nextWeekday = '';
+					if(last && last.date){
+						var dt = new Date(last.date + 'T00:00:00');
+						dt.setDate(dt.getDate() + 1);
+						nextDateStr = dt.toISOString().slice(0, 10);
+						nextWeekday = dt.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+					}
+					trip.days.push({
+						index: trip.days.length,
+						day_number: trip.days.length + 1,
+						date: nextDateStr,
+						weekday_date: nextWeekday,
+						island: (last && last.island) ? last.island : ((trip.islands && trip.islands[0]) ? trip.islands[0] : ''),
+						note: '',
+						items: [],
+						day_cost: 0
+					});
+					markDirty();
 				});
 				var shareBtn = document.getElementById('guru-tp-share-btn');
 				if(shareBtn) shareBtn.addEventListener('click', function(){
@@ -1608,33 +1747,47 @@ class Guru_Engine_Trips {
 				});
 				app.querySelectorAll('.guru-tp-remove-day-btn').forEach(function(b){
 					b.addEventListener('click', function(){
-						postAjax('guru_trip_remove_day', { day_index: b.dataset.day }, function(data){
-							if (mapFilterDay === String(b.dataset.day)) mapFilterDay = 'all';
-							trip = data.trip;
-							render();
-						});
+						var dIdx = parseInt(b.dataset.day, 10);
+						if(trip.days.length <= 1 || isNaN(dIdx)) return;
+						if (mapFilterDay === String(dIdx)) mapFilterDay = 'all';
+						trip.days.splice(dIdx, 1);
+						markDirty();
 					});
 				});
 				app.querySelectorAll('.guru-tp-remove-btn:not(.guru-tp-remove-day-btn)').forEach(function(b){
 					b.addEventListener('click', function(){
-						postAjax('guru_trip_remove_item', { day_index: b.dataset.day, item_index: b.dataset.item }, function(data){ trip = data.trip; render(); });
+						var dIdx = parseInt(b.dataset.day, 10), iIdx = parseInt(b.dataset.item, 10);
+						if(trip.days[dIdx] && trip.days[dIdx].items){
+							trip.days[dIdx].items.splice(iIdx, 1);
+							markDirty();
+						}
 					});
 				});
 				app.querySelectorAll('.guru-tp-add-cost-link').forEach(function(b){
 					b.addEventListener('click', function(){
 						var col = b.parentNode;
-						var dIdx = b.dataset.day, iIdx = b.dataset.item;
+						var dIdx = parseInt(b.dataset.day, 10), iIdx = parseInt(b.dataset.item, 10);
 						col.innerHTML = '<div style="display:inline-flex;gap:6px;align-items:center;"><span>US$</span><input type="number" step="0.01" min="0" value="0.00" style="width:74px;border:none;border-bottom:1px solid #0f172a;padding:2px 4px;text-align:right;" class="guru-tp-cost-inp" /><button type="button" class="guru-tp-btn-outline guru-tp-save-cost-btn" style="padding:4px 10px;">SAVE</button></div>';
 						col.querySelector('.guru-tp-save-cost-btn').addEventListener('click', function(){
-							var val = col.querySelector('.guru-tp-cost-inp').value;
-							postAjax('guru_trip_save_cost', { day_index: dIdx, item_index: iIdx, cost_usd: val }, function(data){ trip = data.trip; render(); });
+							var val = Math.max(0, parseFloat(col.querySelector('.guru-tp-cost-inp').value) || 0);
+							if(trip.days[dIdx] && trip.days[dIdx].items[iIdx]){
+								trip.days[dIdx].items[iIdx].cost_usd = Math.round(val * 100) / 100;
+								trip.days[dIdx].items[iIdx].cost_source = 'user';
+								trip.days[dIdx].items[iIdx].cost_basis = 'Your estimate';
+								markDirty();
+							}
 						});
 					});
 				});
 				app.querySelectorAll('.guru-tp-note-input').forEach(function(inp){
-					inp.addEventListener('change', function(){
-						postAjax('guru_trip_save_note', { day_index: inp.dataset.day, note: inp.value });
-						if(trip.days[inp.dataset.day]) trip.days[inp.dataset.day].note = inp.value;
+					inp.addEventListener('input', function(){
+						if(trip.days[inp.dataset.day]){
+							trip.days[inp.dataset.day].note = inp.value;
+							hasUnsaved = true;
+							saveLabel = 'SAVE CHANGES *';
+							var sb = document.getElementById('guru-tp-save-btn');
+							if(sb){ sb.textContent = saveLabel; sb.style.background = '#0f766e'; sb.style.borderColor = '#0f766e'; }
+						}
 					});
 				});
 				app.querySelectorAll('.guru-tp-add-offering-btn').forEach(function(b){
@@ -1644,7 +1797,7 @@ class Guru_Engine_Trips {
 					});
 				});
 
-				// Drag & drop reorder within each day.
+				// Drag & drop reorder within each day (instant local).
 				var dragItem = null;
 				app.querySelectorAll('.guru-tp-item').forEach(function(el){
 					el.addEventListener('dragstart', function(){ dragItem = el; el.style.opacity = '0.5'; });
@@ -1653,10 +1806,14 @@ class Guru_Engine_Trips {
 					el.addEventListener('drop', function(e){
 						e.preventDefault();
 						if(!dragItem || dragItem === el || dragItem.dataset.day !== el.dataset.day) return;
-						var parent = el.parentNode;
-						parent.insertBefore(dragItem, el);
-						var order = Array.prototype.map.call(parent.querySelectorAll('.guru-tp-item'), function(node){ return node.dataset.item; });
-						postAjax('guru_trip_reorder_items', { day_index: el.dataset.day, order: order }, function(data){ trip = data.trip; render(); });
+						var dIdx = parseInt(el.dataset.day, 10);
+						var fromIdx = parseInt(dragItem.dataset.item, 10);
+						var toIdx = parseInt(el.dataset.item, 10);
+						if(trip.days[dIdx] && trip.days[dIdx].items){
+							var moved = trip.days[dIdx].items.splice(fromIdx, 1)[0];
+							trip.days[dIdx].items.splice(toIdx, 0, moved);
+							markDirty();
+						}
 					});
 				});
 			}
@@ -1691,34 +1848,70 @@ class Guru_Engine_Trips {
 			function openOfferingModal(q){
 				aoModal.classList.add('is-open');
 				if(aoSearch) aoSearch.value = q || '';
+				if(cachedOfferings && !q){
+					renderOfferingsList(cachedOfferings);
+					return;
+				}
 				if(aoResults) aoResults.innerHTML = '<p style="color:#64748b;font-size:13px;">Loading offerings...</p>';
 				loadOfferings(q || '');
 			}
-			function loadOfferings(q){
-				postAjax('guru_trip_search_offerings', { q: q }, function(data){
-					var html = '';
-					(data.items || []).forEach(function(it){
-						html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #e2e8f0;gap:10px;">' +
-							'<div><strong style="font-size:13px;">' + esc(it.title) + '</strong><div style="font-size:11px;color:#64748b;">' + esc(it.category + (it.town ? ' · ' + it.town : '')) + '</div></div>' +
-							'<button type="button" class="guru-tp-btn-navy guru-ao-pick" data-id="' + it.id + '" style="padding:6px 12px;">ADD</button>' +
-						'</div>';
-					});
-					aoResults.innerHTML = html || '<p style="color:#64748b;font-size:13px;">No offerings found.</p>';
-					aoResults.querySelectorAll('.guru-ao-pick').forEach(function(btn){
-						btn.addEventListener('click', function(){
-							btn.disabled = true;
-							btn.textContent = '...';
-							postAjax('guru_trip_add_item', { day_index: activeDayForOffering, listing_id: btn.dataset.id }, function(res){
-								aoModal.classList.remove('is-open');
-								if(res && res.trip){
-									trip = res.trip;
-									render();
-								}
-							});
+			function renderOfferingsList(items){
+				var html = '';
+				(items || []).forEach(function(it, idx){
+					html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #e2e8f0;gap:10px;">' +
+						'<div><strong style="font-size:13px;">' + esc(it.title) + '</strong><div style="font-size:11px;color:#64748b;">' + esc(it.category + (it.town ? ' · ' + it.town : '')) + '</div></div>' +
+						'<button type="button" class="guru-tp-btn-navy guru-ao-pick" data-idx="' + idx + '" style="padding:6px 12px;">ADD</button>' +
+					'</div>';
+				});
+				aoResults.innerHTML = html || '<p style="color:#64748b;font-size:13px;">No offerings found.</p>';
+				aoResults.querySelectorAll('.guru-ao-pick').forEach(function(btn){
+					btn.addEventListener('click', function(){
+						var it = items[parseInt(btn.dataset.idx, 10)];
+						if(!it || !trip.days[activeDayForOffering]) return;
+						trip.days[activeDayForOffering].items.push({
+							listing_id: it.id,
+							title: it.title,
+							url: it.url,
+							thumb: it.thumb,
+							category: it.category,
+							town: it.town,
+							keys_available: it.keys_available,
+							lat: it.lat,
+							lng: it.lng,
+							cost_usd: it.cost_usd,
+							cost_source: it.cost_source,
+							cost_basis: it.cost_basis
 						});
+						aoModal.classList.remove('is-open');
+						markDirty();
 					});
 				});
 			}
+			function loadOfferings(q){
+				if(cachedOfferings && q){
+					var ql = q.toLowerCase();
+					renderOfferingsList(cachedOfferings.filter(function(it){
+						return (it.title && it.title.toLowerCase().indexOf(ql) !== -1) ||
+							(it.category && it.category.toLowerCase().indexOf(ql) !== -1) ||
+							(it.town && it.town.toLowerCase().indexOf(ql) !== -1);
+					}));
+					return;
+				}
+				postAjax('guru_trip_search_offerings', { q: q }, function(data){
+					var items = data.items || [];
+					if(!q) cachedOfferings = items;
+					renderOfferingsList(items);
+				});
+			}
+
+			window.addEventListener('beforeunload', function(e){
+				if(hasUnsaved){ e.preventDefault(); e.returnValue = ''; }
+			});
+
+			// Preload offerings in background so "+ ADD OFFERING" is instant.
+			postAjax('guru_trip_search_offerings', { q: '' }, function(data){
+				if(data && data.items) cachedOfferings = data.items;
+			});
 
 			render();
 		})();
