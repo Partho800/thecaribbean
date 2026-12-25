@@ -387,23 +387,37 @@ class Guru_Engine_Trips {
 			.guru-trip-qa-item {
 				position: relative !important;
 			}
+			.quick-listing-actions ul.cts-carousel li.guru-trip-qa-item > a.guru-add-to-trip-btn,
 			.guru-add-to-trip-btn {
 				background: #13266E !important;
+				background-color: #13266E !important;
 				color: #ffffff !important;
 				border: 1px solid #13266E !important;
 				font-size: 11px !important;
 				font-weight: 700 !important;
 				letter-spacing: 0.08em !important;
+				line-height: 1.4 !important;
 				text-transform: uppercase !important;
 				display: inline-flex !important;
 				align-items: center !important;
-				gap: 6px !important;
-				padding: 0 18px !important;
+				justify-content: center !important;
+				gap: 7px !important;
+				padding: 12px 20px !important;
+				min-height: 44px !important;
+				height: auto !important;
+				text-decoration: none !important;
+				white-space: nowrap !important;
 				cursor: pointer;
 				border-radius: 0 !important;
 			}
+			.quick-listing-actions ul.cts-carousel li.guru-trip-qa-item > a.guru-add-to-trip-btn span,
+			.guru-add-to-trip-btn span {
+				color: #ffffff !important;
+			}
+			.quick-listing-actions ul.cts-carousel li.guru-trip-qa-item > a.guru-add-to-trip-btn:hover,
 			.guru-add-to-trip-btn:hover {
 				background: #0d1b4f !important;
+				background-color: #0d1b4f !important;
 				border-color: #0d1b4f !important;
 				color: #ffffff !important;
 			}
