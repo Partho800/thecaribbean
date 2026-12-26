@@ -21,6 +21,7 @@ class Guru_Engine_Trips {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ), 10 );
 		add_action( 'wp_footer', array( __CLASS__, 'render_listing_add_to_trip_assets' ), 35 );
 		add_action( 'wp_ajax_guru_trip_create', array( __CLASS__, 'ajax_create_trip' ) );
+		add_action( 'wp_ajax_guru_trip_delete', array( __CLASS__, 'ajax_delete_trip' ) );
 		add_action( 'wp_ajax_guru_trip_add_item', array( __CLASS__, 'ajax_add_item' ) );
 		add_action( 'wp_ajax_guru_trip_remove_item', array( __CLASS__, 'ajax_remove_item' ) );
 		add_action( 'wp_ajax_guru_trip_reorder_items', array( __CLASS__, 'ajax_reorder_items' ) );
@@ -794,6 +795,21 @@ class Guru_Engine_Trips {
 	}
 
 	/**
+	 * AJAX: Permanently deletes a trip (creator or Administrator).
+	 */
+	public static function ajax_delete_trip() {
+		check_ajax_referer( 'guru_trips_nonce', 'nonce' );
+		if ( ! self::user_can_use_trips() ) {
+			wp_send_json_error( array( 'message' => 'Unauthorized.' ), 403 );
+		}
+		$trip_id = isset( $_POST['trip_id'] ) ? absint( $_POST['trip_id'] ) : 0;
+		self::get_owned_trip_or_die( $trip_id );
+		wp_delete_post( $trip_id, true );
+		$trips_url = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'trips' ) : home_url( '/my-account-2/trips/' );
+		wp_send_json_success( array( 'deleted' => true, 'trips_url' => $trips_url ) );
+	}
+
+	/**
 	 * AJAX: Removes an offering from a trip day.
 	 */
 	public static function ajax_remove_item() {
@@ -1246,8 +1262,10 @@ class Guru_Engine_Trips {
 			.guru-mt-title { margin: 0; font-size: 30px; font-weight: 400; color: #0f172a; }
 			.guru-mt-new-btn { background: #13266E; color: #ffffff; border: none; padding: 12px 22px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; border-radius: 0; }
 			.guru-mt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-			.guru-mt-card { display: block; text-decoration: none; color: inherit; background: #ffffff; border: 1px solid #e2e8f0; transition: box-shadow 0.2s ease; }
+			.guru-mt-card { position: relative; display: block; text-decoration: none; color: inherit; background: #ffffff; border: 1px solid #e2e8f0; transition: box-shadow 0.2s ease; }
 			.guru-mt-card:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08); }
+			.guru-mt-del-card-btn { position: absolute; top: 10px; right: 10px; z-index: 5; width: 28px; height: 28px; background: rgba(255, 255, 255, 0.94); color: #991b1b; border: 1px solid #fecaca; font-size: 16px; line-height: 1; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 0; }
+			.guru-mt-del-card-btn:hover { background: #dc2626; color: #ffffff; border-color: #dc2626; }
 			.guru-mt-cover { width: 100%; height: 185px; object-fit: cover; display: block; background: #e2e8f0; }
 			.guru-mt-cover-fallback { width: 100%; height: 185px; background: #eef2f6; display: flex; align-items: center; justify-content: center; color: #13266E; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 			.guru-mt-card-body { padding: 14px 16px 18px; }
@@ -1281,7 +1299,8 @@ class Guru_Engine_Trips {
 					$open_url = add_query_arg( 'trip_id', $t['id'], $trips_url );
 					$dest_str = ! empty( $t['islands'] ) ? implode( ', ', $t['islands'] ) : 'Caribbean';
 					?>
-					<a href="<?php echo esc_url( $open_url ); ?>" class="guru-mt-card">
+					<a href="<?php echo esc_url( $open_url ); ?>" class="guru-mt-card" data-trip-id="<?php echo (int) $t['id']; ?>">
+						<button type="button" class="guru-mt-del-card-btn" data-trip-id="<?php echo (int) $t['id']; ?>" title="Delete Trip">&times;</button>
 						<?php if ( ! empty( $t['cover'] ) ) : ?>
 							<img src="<?php echo esc_url( $t['cover'] ); ?>" alt="<?php echo esc_attr( $t['title'] ); ?>" class="guru-mt-cover" />
 						<?php else : ?>
@@ -1369,6 +1388,28 @@ class Guru_Engine_Trips {
 						});
 				});
 			}
+			document.querySelectorAll('.guru-mt-del-card-btn').forEach(function(btn){
+				btn.addEventListener('click', function(e){
+					e.preventDefault();
+					e.stopPropagation();
+					if(!confirm('Delete this trip? This cannot be undone.')) return;
+					btn.disabled = true;
+					var card = btn.closest('.guru-mt-card');
+					var fd = new FormData();
+					fd.append('action', 'guru_trip_delete');
+					fd.append('nonce', <?php echo wp_json_encode( wp_create_nonce( 'guru_trips_nonce' ) ); ?>);
+					fd.append('trip_id', btn.dataset.tripId);
+					fetch(<?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, { method: 'POST', body: fd, credentials: 'same-origin' })
+						.then(function(r){ return r.json(); })
+						.then(function(res){
+							if(res && res.success && card){
+								card.remove();
+							} else {
+								btn.disabled = false;
+							}
+						});
+				});
+			});
 		})();
 		</script>
 		<?php
@@ -1613,6 +1654,7 @@ class Guru_Engine_Trips {
 							'<button type="button" class="guru-tp-btn-navy" id="guru-tp-save-btn" style="' + (hasUnsaved ? 'background:#0f766e;border-color:#0f766e;' : '') + '">' + esc(saveLabel) + '</button>' +
 							'<button type="button" class="guru-tp-btn-outline" id="guru-tp-share-btn">SHARE</button>' +
 							'<button type="button" class="guru-tp-btn-outline" id="guru-tp-ask-guru-btn">ASK A GURU TO REFINE THIS TRIP</button>' +
+							'<button type="button" class="guru-tp-btn-outline" id="guru-tp-delete-btn" style="color:#991b1b;border-color:#fecaca;">DELETE TRIP</button>' +
 						'</div>' +
 					'</div>' +
 					'<div class="guru-tp-grid">' +
@@ -1731,6 +1773,16 @@ class Guru_Engine_Trips {
 				if(askBtn) askBtn.addEventListener('click', function(){
 					var agm = document.getElementById('guru-ask-guru-modal');
 					if(agm) agm.classList.add('is-open');
+				});
+				var delTripBtn = document.getElementById('guru-tp-delete-btn');
+				if(delTripBtn) delTripBtn.addEventListener('click', function(){
+					if(!confirm('Delete this entire trip? This cannot be undone.')) return;
+					delTripBtn.disabled = true;
+					delTripBtn.textContent = 'DELETING...';
+					postAjax('guru_trip_delete', {}, function(data){
+						hasUnsaved = false;
+						window.location.href = (data && data.trips_url) ? data.trips_url : tripsUrl;
+					});
 				});
 				app.querySelectorAll('.guru-tp-remove-day-btn').forEach(function(b){
 					b.addEventListener('click', function(){
