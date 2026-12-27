@@ -905,21 +905,43 @@ class Guru_Engine_Roles {
 	}
 
 	/**
-	 * Renders optional Telephone / WhatsApp Number and Social Media Profiles fields on the Register form.
+	 * Renders optional Telephone / WhatsApp Number, Social Media Profiles,
+	 * Date of Birth, and Country fields on the Register form.
 	 */
 	public static function render_register_optional_contact_fields() {
-		$phone_val  = isset( $_POST['guru_phone_whatsapp'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_phone_whatsapp'] ) ) : '';
-		$social_val = isset( $_POST['guru_social_profiles'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_social_profiles'] ) ) : '';
+		$phone_val   = isset( $_POST['guru_phone_whatsapp'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_phone_whatsapp'] ) ) : '';
+		$social_val  = isset( $_POST['guru_social_profiles'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_social_profiles'] ) ) : '';
+		$dob_val     = isset( $_POST['guru_dob'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_dob'] ) ) : '';
+		$country_val = isset( $_POST['guru_country'] ) ? sanitize_text_field( wp_unslash( $_POST['guru_country'] ) ) : '';
+		$countries   = function_exists( 'WC' ) && WC()->countries ? WC()->countries->get_countries() : array();
 		?>
 		<style>
 		#reg_guru_phone_whatsapp::placeholder,
-		#reg_guru_social_profiles::placeholder {
+		#reg_guru_social_profiles::placeholder,
+		#reg_guru_dob::placeholder {
 			font-size: 10px !important;
 			font-weight: 600 !important;
 			letter-spacing: 0.14em !important;
 			text-transform: uppercase !important;
 			color: #64748b !important;
 			opacity: 1 !important;
+		}
+		#reg_guru_country {
+			width: 100%;
+			border: none;
+			border-bottom: 1px solid #cbd5e1;
+			background: transparent;
+			padding: 10px 0;
+			font-size: 14px;
+			color: #0f172a;
+			outline: none;
+		}
+		#reg_guru_country.is-empty {
+			font-size: 10px !important;
+			font-weight: 600 !important;
+			letter-spacing: 0.14em !important;
+			text-transform: uppercase !important;
+			color: #64748b !important;
 		}
 		</style>
 		<div class="form-group">
@@ -942,18 +964,51 @@ class Guru_Engine_Roles {
 				placeholder="Social Media Profiles"
 			/>
 		</div>
+		<div class="form-group">
+			<input
+				type="<?php echo $dob_val ? 'date' : 'text'; ?>"
+				class="input-text"
+				name="guru_dob"
+				id="reg_guru_dob"
+				value="<?php echo esc_attr( $dob_val ); ?>"
+				placeholder="Date of Birth"
+				onfocus="this.type='date'"
+				onblur="if(!this.value)this.type='text'"
+			/>
+		</div>
+		<div class="form-group">
+			<?php if ( ! empty( $countries ) ) : ?>
+				<select name="guru_country" id="reg_guru_country" class="input-text<?php echo '' === $country_val ? ' is-empty' : ''; ?>" onchange="this.classList.toggle('is-empty', !this.value)">
+					<option value="">COUNTRY</option>
+					<?php foreach ( $countries as $code => $name ) : ?>
+						<option value="<?php echo esc_attr( $name ); ?>" <?php selected( $country_val, $name ); ?>><?php echo esc_html( $name ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			<?php else : ?>
+				<input
+					type="text"
+					class="input-text"
+					name="guru_country"
+					id="reg_guru_country"
+					value="<?php echo esc_attr( $country_val ); ?>"
+					placeholder="Country"
+				/>
+			<?php endif; ?>
+		</div>
 		<script>
 		document.addEventListener('DOMContentLoaded', function() {
 			var pwdInput = document.querySelector('form.register input[name="password"], form.woocommerce-form-register input[name="password"]');
-			var phoneInput = document.getElementById('reg_guru_phone_whatsapp');
-			var socialInput = document.getElementById('reg_guru_social_profiles');
-			if (pwdInput && phoneInput && socialInput) {
+			var ids = ['reg_guru_phone_whatsapp', 'reg_guru_social_profiles', 'reg_guru_dob', 'reg_guru_country'];
+			if (pwdInput) {
 				var pwdGroup = pwdInput.closest('.form-group, .md-group, p');
-				var phoneGroup = phoneInput.closest('.form-group');
-				var socialGroup = socialInput.closest('.form-group');
-				if (pwdGroup && pwdGroup.parentNode && phoneGroup && socialGroup) {
-					pwdGroup.parentNode.insertBefore(phoneGroup, pwdGroup);
-					pwdGroup.parentNode.insertBefore(socialGroup, pwdGroup);
+				if (pwdGroup && pwdGroup.parentNode) {
+					ids.forEach(function(id) {
+						var el = document.getElementById(id);
+						var grp = el ? el.closest('.form-group') : null;
+						if (grp) {
+							pwdGroup.parentNode.insertBefore(grp, pwdGroup);
+						}
+					});
 				}
 			}
 		});
@@ -991,10 +1046,22 @@ class Guru_Engine_Roles {
 				update_user_meta( $customer_id, '_guru_social_profiles', $social );
 			}
 		}
+		if ( isset( $_POST['guru_dob'] ) ) {
+			$dob = sanitize_text_field( wp_unslash( $_POST['guru_dob'] ) );
+			if ( '' !== $dob ) {
+				update_user_meta( $customer_id, '_guru_dob', $dob );
+			}
+		}
+		if ( isset( $_POST['guru_country'] ) ) {
+			$country = sanitize_text_field( wp_unslash( $_POST['guru_country'] ) );
+			if ( '' !== $country ) {
+				update_user_meta( $customer_id, '_guru_country', $country );
+			}
+		}
 	}
 
 	/**
-	 * Displays Telephone / WhatsApp Number and Social Media Profiles on WP Admin User Profile.
+	 * Displays Telephone / WhatsApp, Social Media, Date of Birth & Country on WP Admin User Profile.
 	 *
 	 * @param WP_User $user User object.
 	 */
@@ -1010,12 +1077,20 @@ class Guru_Engine_Roles {
 				<th><label for="guru_social_profiles">Social Media Profiles</label></th>
 				<td><input type="text" name="guru_social_profiles" id="guru_social_profiles" value="<?php echo esc_attr( (string) get_user_meta( $user->ID, '_guru_social_profiles', true ) ); ?>" class="regular-text" /></td>
 			</tr>
+			<tr>
+				<th><label for="guru_dob">Date of Birth</label></th>
+				<td><input type="date" name="guru_dob" id="guru_dob" value="<?php echo esc_attr( (string) get_user_meta( $user->ID, '_guru_dob', true ) ); ?>" class="regular-text" /></td>
+			</tr>
+			<tr>
+				<th><label for="guru_country">Country</label></th>
+				<td><input type="text" name="guru_country" id="guru_country" value="<?php echo esc_attr( (string) get_user_meta( $user->ID, '_guru_country', true ) ); ?>" class="regular-text" /></td>
+			</tr>
 		</table>
 		<?php
 	}
 
 	/**
-	 * Saves Telephone / WhatsApp Number and Social Media Profiles from WP Admin User Profile.
+	 * Saves Telephone / WhatsApp, Social Media, Date of Birth & Country from WP Admin User Profile.
 	 *
 	 * @param int $user_id User ID.
 	 */
@@ -1028,6 +1103,12 @@ class Guru_Engine_Roles {
 		}
 		if ( isset( $_POST['guru_social_profiles'] ) ) {
 			update_user_meta( $user_id, '_guru_social_profiles', sanitize_text_field( wp_unslash( $_POST['guru_social_profiles'] ) ) );
+		}
+		if ( isset( $_POST['guru_dob'] ) ) {
+			update_user_meta( $user_id, '_guru_dob', sanitize_text_field( wp_unslash( $_POST['guru_dob'] ) ) );
+		}
+		if ( isset( $_POST['guru_country'] ) ) {
+			update_user_meta( $user_id, '_guru_country', sanitize_text_field( wp_unslash( $_POST['guru_country'] ) ) );
 		}
 	}
 
