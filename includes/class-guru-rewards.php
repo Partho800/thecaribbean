@@ -196,27 +196,44 @@ class Guru_Engine_Rewards {
 				<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:20px;">
 					<?php foreach ( $rewards as $r ) : ?>
 						<?php
-						$pts_req  = (int) get_post_meta( $r->ID, '_guru_reward_points', true );
-						$stock    = (int) get_post_meta( $r->ID, '_guru_reward_stock', true );
-						$img_url  = (string) get_post_meta( $r->ID, '_guru_reward_image', true );
-						$limit    = (int) get_post_meta( $r->ID, '_guru_reward_limit_per_user', true );
-						$can_buy  = ( $is_logged_in && $status['valid'] && $stock > 0 && $points >= $pts_req );
+						$pts_req      = (int) get_post_meta( $r->ID, '_guru_reward_points', true );
+						$stock        = (int) get_post_meta( $r->ID, '_guru_reward_stock', true );
+						$is_unlimited = ( $stock <= 0 );
+						$img_url      = (string) get_post_meta( $r->ID, '_guru_reward_image', true );
+						$limit        = (int) get_post_meta( $r->ID, '_guru_reward_limit_per_user', true );
+						$can_buy      = ( $is_logged_in && $status['valid'] && ( $is_unlimited || $stock > 0 ) && $points >= $pts_req );
+						$full_desc    = trim( wp_strip_all_tags( $r->post_content ) );
+						$short_desc   = wp_trim_words( $full_desc, 18, '...' );
+						$has_more     = ( $short_desc !== $full_desc && strlen( $full_desc ) > strlen( $short_desc ) );
 						?>
 						<div style="background:#ffffff; border:1px solid #e2e8f0; display:flex; flex-direction:column;">
-							<?php if ( $img_url ) : ?>
-								<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" style="width:100%; height:180px; object-fit:cover; display:block;" />
-							<?php else : ?>
-								<div style="width:100%; height:180px; background:#f1f5f9; display:flex; align-items:center; justify-content:center; color:#64748b; font-weight:600;">Seeker + Reward</div>
-							<?php endif; ?>
+							<div style="width:100%; height:220px; background:#f8fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:12px; box-sizing:border-box;">
+								<?php if ( $img_url ) : ?>
+									<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" style="width:100%; height:100%; object-fit:contain; display:block;" />
+								<?php else : ?>
+									<span style="color:#64748b; font-weight:600;">Seeker + Reward</span>
+								<?php endif; ?>
+							</div>
 							<div style="padding:16px; flex:1; display:flex; flex-direction:column;">
-								<h4 style="margin:0 0 6px; color:#0f172a;"><?php echo esc_html( $r->post_title ); ?></h4>
-								<p style="margin:0 0 12px; color:#475569; font-size:13px; flex:1;"><?php echo esc_html( wp_strip_all_tags( $r->post_content ) ); ?></p>
-								<div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:12px; color:#13266E; font-weight:600;">
+								<h4 style="margin:0 0 8px; color:#0f172a;"><?php echo esc_html( $r->post_title ); ?></h4>
+								<div class="guru-rwd-desc-wrap" style="margin:0 0 12px; color:#475569; font-size:13px; line-height:1.55; flex:1;">
+									<?php if ( $has_more ) : ?>
+										<span class="guru-rwd-desc-short"><?php echo esc_html( $short_desc ); ?></span>
+										<span class="guru-rwd-desc-full" style="display:none;"><?php echo esc_html( $full_desc ); ?></span>
+										<button type="button" class="guru-rwd-read-more" onclick="var w=this.closest('.guru-rwd-desc-wrap');var s=w.querySelector('.guru-rwd-desc-short');var f=w.querySelector('.guru-rwd-desc-full');var open=f.style.display!=='none';s.style.display=open?'inline':'none';f.style.display=open?'none':'inline';this.textContent=open?'Read more':'Show less';" style="background:none; border:none; padding:0; margin-left:4px; color:#13266E; font-weight:600; font-size:12px; text-decoration:underline; cursor:pointer;">Read more</button>
+									<?php else : ?>
+										<span><?php echo esc_html( $full_desc ); ?></span>
+									<?php endif; ?>
+								</div>
+								<div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; margin-bottom:12px; color:#13266E; font-weight:600;">
 									<span><?php echo number_format( $pts_req ); ?> Guru Points</span>
-									<span style="color:#64748b; font-weight:400;">
-										<?php echo $stock > 0 ? esc_html( $stock . ' available' ) : 'Out of stock'; ?>
-										<?php echo $limit > 0 ? ' &bull; Limit ' . (int) $limit : ''; ?>
-									</span>
+									<?php if ( $stock > 0 || $limit > 0 ) : ?>
+										<span style="color:#64748b; font-weight:400;">
+											<?php echo $stock > 0 ? esc_html( $stock . ' available' ) : ''; ?>
+											<?php echo ( $stock > 0 && $limit > 0 ) ? ' &bull; ' : ''; ?>
+											<?php echo $limit > 0 ? 'Limit ' . (int) $limit : ''; ?>
+										</span>
+									<?php endif; ?>
 								</div>
 								<?php if ( $is_logged_in && $status['valid'] ) : ?>
 									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -225,9 +242,7 @@ class Guru_Engine_Rewards {
 										<?php wp_nonce_field( 'guru_redeem_reward_' . $r->ID ); ?>
 										<button type="submit" <?php disabled( ! $can_buy ); ?> style="width:100%; padding:10px; background:<?php echo $can_buy ? '#13266E' : '#94a3b8'; ?>; color:#ffffff; border:none; font-weight:600; cursor:<?php echo $can_buy ? 'pointer' : 'not-allowed'; ?>;">
 											<?php
-											if ( $stock <= 0 ) {
-												echo 'Out of Stock';
-											} elseif ( $points < $pts_req ) {
+											if ( $points < $pts_req ) {
 												echo 'Need ' . number_format( $pts_req - $points ) . ' More Points';
 											} else {
 												echo 'Redeem with Guru Points';
@@ -382,11 +397,6 @@ class Guru_Engine_Rewards {
 		$limit   = (int) get_post_meta( $reward_id, '_guru_reward_limit_per_user', true );
 		$balance = (int) get_user_meta( $user_id, '_guru_points_balance', true );
 
-		if ( $stock <= 0 ) {
-			wp_safe_redirect( add_query_arg( 'reward_msg', 'out_of_stock', self::get_portal_url() ) );
-			exit;
-		}
-
 		if ( $balance < $pts_req ) {
 			wp_safe_redirect( add_query_arg( 'reward_msg', 'insufficient_points', self::get_portal_url() ) );
 			exit;
@@ -410,7 +420,9 @@ class Guru_Engine_Rewards {
 		}
 
 		update_user_meta( $user_id, '_guru_points_balance', max( 0, $balance - $pts_req ) );
-		update_post_meta( $reward_id, '_guru_reward_stock', max( 0, $stock - 1 ) );
+		if ( $stock > 0 ) {
+			update_post_meta( $reward_id, '_guru_reward_stock', max( 0, $stock - 1 ) );
+		}
 
 		$ref = 'RWD-' . strtoupper( wp_generate_password( 6, false, false ) );
 		$wpdb->insert(
@@ -695,8 +707,8 @@ class Guru_Engine_Rewards {
 						<input type="number" name="points_required" min="1" required style="width:100%;" value="<?php echo $edit_reward ? esc_attr( (int) get_post_meta( $edit_reward->ID, '_guru_reward_points', true ) ) : '50'; ?>" />
 					</div>
 					<div>
-						<label style="display:block; font-weight:600; margin-bottom:4px;">Availability (Stock)</label>
-						<input type="number" name="stock" min="0" required style="width:100%;" value="<?php echo $edit_reward ? esc_attr( (int) get_post_meta( $edit_reward->ID, '_guru_reward_stock', true ) ) : '10'; ?>" />
+						<label style="display:block; font-weight:600; margin-bottom:4px;">Availability (Stock, 0 = Unlimited)</label>
+						<input type="number" name="stock" min="0" required style="width:100%;" value="<?php echo $edit_reward ? esc_attr( (int) get_post_meta( $edit_reward->ID, '_guru_reward_stock', true ) ) : '0'; ?>" />
 					</div>
 					<div>
 						<label style="display:block; font-weight:600; margin-bottom:4px;">Limit Per User (0 = unlimited)</label>
@@ -761,7 +773,7 @@ class Guru_Engine_Rewards {
 								<td><strong><?php echo esc_html( $r->post_title ); ?></strong></td>
 								<td><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $r->post_content ), 14 ) ); ?></td>
 								<td><?php echo number_format( $pts ); ?> pts</td>
-								<td><?php echo $stock > 0 ? '<span style="color:#065f46;font-weight:600;">' . (int) $stock . ' available</span>' : '<span style="color:#991b1b;">Out of stock</span>'; ?></td>
+								<td><?php echo $stock > 0 ? '<span style="color:#065f46;font-weight:600;">' . (int) $stock . ' available</span>' : '<span style="color:#13266E;font-weight:600;">Unlimited</span>'; ?></td>
 								<td><?php echo $limit > 0 ? (int) $limit : 'Unlimited'; ?></td>
 								<td>
 									<a href="<?php echo esc_url( admin_url( 'admin.php?page=guru-engine-rewards-store&edit_reward=' . (int) $r->ID ) ); ?>" class="button button-small">Edit</a>
