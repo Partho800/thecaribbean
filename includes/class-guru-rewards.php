@@ -199,7 +199,11 @@ class Guru_Engine_Rewards {
 			.guru-rwd-prog-track { width: 100%; height: 2px; background: #e2e8f0; margin-bottom: 6px; overflow: hidden; }
 			.guru-rwd-prog-fill { height: 100%; background: #13266E; }
 			.guru-rwd-prog-label { font-size: 11px; color: #64748b; }
-			.guru-rwd-btn-navy { width: 100%; padding: 11px 14px; background: #13266E; color: #ffffff; border: 1px solid #13266E; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; border-radius: 0; text-decoration: none; display: block; text-align: center; }
+			.guru-rwd-btn-navy,
+			.guru-rwd-btn-navy:visited { width: 100%; padding: 11px 14px; background: #13266E !important; color: #ffffff !important; border: 1px solid #13266E !important; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; border-radius: 0; text-decoration: none !important; display: block; text-align: center; }
+			.guru-rwd-btn-navy:hover,
+			.guru-rwd-btn-navy:focus,
+			.guru-rwd-btn-navy:active { background: #0d1b4f !important; border-color: #0d1b4f !important; color: #ffffff !important; text-decoration: none !important; }
 			.guru-rwd-btn-outline { width: 100%; padding: 11px 14px; background: #ffffff; color: #64748b; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: not-allowed; border-radius: 0; }
 			@media (max-width: 900px) { .guru-rewards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 			@media (max-width: 600px) { .guru-rewards-grid { grid-template-columns: 1fr; } }
@@ -524,7 +528,11 @@ class Guru_Engine_Rewards {
 			.guru-rd-box-top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #0f172a; margin-bottom: 10px; }
 			.guru-rd-prog-track { width: 100%; height: 2px; background: #e2e8f0; margin-bottom: 6px; }
 			.guru-rd-prog-fill { height: 100%; background: #13266E; }
-			.guru-rd-btn-navy { width: 100%; padding: 12px 16px; background: #13266E; color: #ffffff; border: 1px solid #13266E; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; display: block; text-align: center; text-decoration: none; }
+			.guru-rd-btn-navy,
+			.guru-rd-btn-navy:visited { width: 100%; padding: 12px 16px; background: #13266E !important; color: #ffffff !important; border: 1px solid #13266E !important; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; display: block; text-align: center; text-decoration: none !important; }
+			.guru-rd-btn-navy:hover,
+			.guru-rd-btn-navy:focus,
+			.guru-rd-btn-navy:active { background: #0d1b4f !important; border-color: #0d1b4f !important; color: #ffffff !important; text-decoration: none !important; }
 			.guru-rd-btn-outline { width: 100%; padding: 12px 16px; background: #ffffff; color: #475569; border: 1px solid #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: not-allowed; }
 			.guru-rd-more-title { font-size: 22px; font-weight: 400; color: #0f172a; margin: 0 0 18px; }
 			.guru-rd-more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
@@ -749,7 +757,10 @@ class Guru_Engine_Rewards {
 			.guru-cr-row.is-total strong { font-size: 16px; font-weight: 600; }
 			.guru-cr-terms { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #475569; margin: 18px 0 16px; cursor: pointer; }
 			.guru-cr-terms input[type="checkbox"] { width: 16px !important; height: 16px !important; margin: 0; accent-color: #13266E; }
-			.guru-cr-submit { width: 100%; padding: 13px 16px; background: #13266E; color: #ffffff; border: none; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; border-radius: 0; }
+			.guru-cr-submit { width: 100%; padding: 13px 16px; background: #13266E !important; color: #ffffff !important; border: none; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; border-radius: 0; }
+			.guru-cr-submit:hover,
+			.guru-cr-submit:focus,
+			.guru-cr-submit:active { background: #0d1b4f !important; color: #ffffff !important; }
 			.guru-cr-submit:disabled { background: #94a3b8; cursor: not-allowed; }
 			.guru-cr-note { font-size: 11px; color: #64748b; line-height: 1.5; margin: 14px 0 0; }
 			@media (max-width: 860px) { .guru-cr-grid { grid-template-columns: 1fr; gap: 28px; } .guru-cr-two { grid-template-columns: 1fr; gap: 0; } }
