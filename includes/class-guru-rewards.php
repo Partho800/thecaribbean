@@ -154,6 +154,11 @@ class Guru_Engine_Rewards {
 			)
 		);
 
+		$confirm_id = isset( $_GET['confirm_reward'] ) ? absint( $_GET['confirm_reward'] ) : 0;
+		if ( $confirm_id > 0 && 'guru_reward' === get_post_type( $confirm_id ) && 'publish' === get_post_status( $confirm_id ) ) {
+			return self::render_confirm_reward_page( $confirm_id, $is_logged_in, $user_id, $status, $points );
+		}
+
 		$detail_id = isset( $_GET['reward_id'] ) ? absint( $_GET['reward_id'] ) : 0;
 		if ( $detail_id > 0 && 'guru_reward' === get_post_type( $detail_id ) && 'publish' === get_post_status( $detail_id ) ) {
 			return self::render_single_reward_detail( $detail_id, $is_logged_in, $user_id, $status, $points, $rewards );
@@ -296,16 +301,11 @@ class Guru_Engine_Rewards {
 
 							<div style="margin-top:auto;">
 								<?php if ( $is_logged_in && $status['valid'] ) : ?>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
-										<input type="hidden" name="action" value="guru_redeem_reward" />
-										<input type="hidden" name="reward_id" value="<?php echo (int) $r->ID; ?>" />
-										<?php wp_nonce_field( 'guru_redeem_reward_' . $r->ID ); ?>
-										<?php if ( $can_buy ) : ?>
-											<button type="submit" class="guru-rwd-btn-navy">REDEEM</button>
-										<?php else : ?>
-											<button type="button" disabled class="guru-rwd-btn-outline"><?php echo number_format( $need_more ); ?> MORE POINTS</button>
-										<?php endif; ?>
-									</form>
+									<?php if ( $can_buy ) : ?>
+										<a href="<?php echo esc_url( add_query_arg( 'confirm_reward', $r->ID, self::get_portal_url() ) ); ?>" class="guru-rwd-btn-navy">REDEEM</a>
+									<?php else : ?>
+										<button type="button" disabled class="guru-rwd-btn-outline"><?php echo number_format( $need_more ); ?> MORE POINTS</button>
+									<?php endif; ?>
 								<?php else : ?>
 									<a href="<?php echo esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ); ?>" class="guru-rwd-btn-navy">JOIN SEEKER +</a>
 								<?php endif; ?>
@@ -608,16 +608,13 @@ class Guru_Engine_Rewards {
 								<div class="guru-rd-prog-fill" style="width:<?php echo (int) $pct; ?>%;"></div>
 							</div>
 							<div style="font-size:11px; color:#64748b; margin-bottom:14px;"><?php echo number_format( $points ); ?> of <?php echo number_format( $pts_req ); ?> points</div>
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0 0 10px;">
-								<input type="hidden" name="action" value="guru_redeem_reward" />
-								<input type="hidden" name="reward_id" value="<?php echo (int) $reward_id; ?>" />
-								<?php wp_nonce_field( 'guru_redeem_reward_' . $reward_id ); ?>
+							<div style="margin:0 0 10px;">
 								<?php if ( $can_buy ) : ?>
-									<button type="submit" class="guru-rd-btn-navy">REDEEM</button>
+									<a id="guru-rd-redeem-link" href="<?php echo esc_url( add_query_arg( array( 'confirm_reward' => $reward_id, 'colour' => ! empty( $colours ) ? $colours[0]['name'] : '' ), $portal_url ) ); ?>" class="guru-rd-btn-navy">REDEEM</a>
 								<?php else : ?>
 									<button type="button" disabled class="guru-rd-btn-outline"><?php echo number_format( $need_more ); ?> MORE POINTS</button>
 								<?php endif; ?>
-							</form>
+							</div>
 							<div style="text-align:center;">
 								<a href="<?php echo esc_url( home_url( '/explore/' ) ); ?>" style="font-size:11px; color:#64748b; text-decoration:underline;">Earn more Guru Points</a>
 							</div>
@@ -672,12 +669,180 @@ class Guru_Engine_Rewards {
 					sw.classList.add('is-active');
 					var lbl = document.getElementById('guru-rd-colour-label');
 					var sp = document.getElementById('guru-rd-spec-colour');
+					var rl = document.getElementById('guru-rd-redeem-link');
 					if(lbl) lbl.textContent = sw.dataset.name;
 					if(sp) sp.textContent = sw.dataset.name;
+					if(rl){
+						var u = new URL(rl.href, window.location.origin);
+						u.searchParams.set('colour', sw.dataset.name);
+						rl.href = u.toString();
+					}
 				});
 			});
 		})();
 		</script>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Renders the "Confirm your reward" checkout/redemption page (?confirm_reward=...).
+	 *
+	 * @param int   $reward_id    Reward ID.
+	 * @param bool  $is_logged_in Logged in flag.
+	 * @param int   $user_id      User ID.
+	 * @param array $status       Member status.
+	 * @param int   $points       User Guru Points balance.
+	 * @return string
+	 */
+	private static function render_confirm_reward_page( $reward_id, $is_logged_in, $user_id, $status, $points ) {
+		$portal_url = self::get_portal_url();
+		if ( ! $is_logged_in || ! $status['valid'] ) {
+			return '<div class="guru-rewards-portal" style="max-width:720px;margin:40px auto;padding:24px;text-align:center;">'
+				. '<p>Seeker + membership is required to redeem rewards.</p>'
+				. '<a href="' . esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ) . '" class="guru-rwd-btn-navy" style="display:inline-block;width:auto;padding:12px 24px;">JOIN SEEKER +</a>'
+				. '</div>';
+		}
+
+		$r          = get_post( $reward_id );
+		$pts_req    = max( 1, (int) get_post_meta( $reward_id, '_guru_reward_points', true ) );
+		$stock      = (int) get_post_meta( $reward_id, '_guru_reward_stock', true );
+		$is_unlim   = ( $stock <= 0 );
+		$images     = self::get_reward_images( $reward_id );
+		$img_url    = ! empty( $images ) ? $images[0] : '';
+		$brand      = trim( (string) get_post_meta( $reward_id, '_guru_reward_brand', true ) );
+		$colour     = isset( $_GET['colour'] ) ? sanitize_text_field( wp_unslash( $_GET['colour'] ) ) : '';
+		$bal_after  = max( 0, $points - $pts_req );
+		$can_buy    = ( ( $is_unlim || $stock > 0 ) && $points >= $pts_req );
+
+		$user       = wp_get_current_user();
+		$def_name   = trim( $user->first_name . ' ' . $user->last_name ) ?: $user->display_name;
+		$def_addr   = (string) get_user_meta( $user_id, 'billing_address_1', true );
+		$def_city   = (string) get_user_meta( $user_id, 'billing_city', true );
+		$def_ctry   = (string) ( get_user_meta( $user_id, '_guru_country', true ) ?: get_user_meta( $user_id, 'billing_country', true ) );
+		$def_phone  = (string) ( get_user_meta( $user_id, '_guru_phone_whatsapp', true ) ?: get_user_meta( $user_id, 'billing_phone', true ) );
+
+		ob_start();
+		?>
+		<style id="guru-confirm-reward-css">
+			.guru-cr-wrap { max-width: 1080px; margin: 34px auto 60px; padding: 0 20px; }
+			.guru-cr-back { display: inline-block; font-size: 12px; color: #64748b; text-decoration: none; margin-bottom: 14px; }
+			.guru-cr-back:hover { color: #13266E; }
+			.guru-cr-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 44px; align-items: start; }
+			.guru-cr-title { margin: 0 0 22px; font-size: 32px; font-weight: 400; color: #0f172a; line-height: 1.2; }
+			.guru-cr-card { border: 1px solid #cbd5e1; background: #ffffff; padding: 18px; display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
+			.guru-cr-thumb { width: 88px; height: 88px; background: #f1f5f9; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+			.guru-cr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+			.guru-cr-brand { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
+			.guru-cr-name { font-size: 18px; font-weight: 500; color: #0f172a; margin-bottom: 4px; }
+			.guru-cr-pts { font-size: 14px; color: #475569; }
+			.guru-cr-subhead { margin: 0 0 18px; font-size: 20px; font-weight: 400; color: #0f172a; }
+			.guru-cr-field { margin-bottom: 18px; }
+			.guru-cr-field label { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
+			.guru-cr-field input { width: 100%; border: none; border-bottom: 1px solid #94a3b8; padding: 8px 0; font-size: 14px; color: #0f172a; background: transparent; outline: none; border-radius: 0; }
+			.guru-cr-field input:focus { border-bottom-color: #13266E; }
+			.guru-cr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+			.guru-cr-box { border: 1px solid #13266E; background: #ffffff; padding: 26px 24px; }
+			.guru-cr-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #475569; }
+			.guru-cr-row strong { color: #0f172a; font-weight: 500; }
+			.guru-cr-row.is-total { border-bottom: none; padding-top: 14px; font-size: 15px; color: #0f172a; }
+			.guru-cr-row.is-total strong { font-size: 16px; font-weight: 600; }
+			.guru-cr-terms { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #475569; margin: 18px 0 16px; cursor: pointer; }
+			.guru-cr-terms input[type="checkbox"] { width: 16px !important; height: 16px !important; margin: 0; accent-color: #13266E; }
+			.guru-cr-submit { width: 100%; padding: 13px 16px; background: #13266E; color: #ffffff; border: none; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; border-radius: 0; }
+			.guru-cr-submit:disabled { background: #94a3b8; cursor: not-allowed; }
+			.guru-cr-note { font-size: 11px; color: #64748b; line-height: 1.5; margin: 14px 0 0; }
+			@media (max-width: 860px) { .guru-cr-grid { grid-template-columns: 1fr; gap: 28px; } .guru-cr-two { grid-template-columns: 1fr; gap: 0; } }
+		</style>
+
+		<div class="guru-cr-wrap">
+			<a href="<?php echo esc_url( $portal_url ); ?>" class="guru-cr-back">&larr; Back to rewards</a>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="guru_redeem_reward" />
+				<input type="hidden" name="reward_id" value="<?php echo (int) $reward_id; ?>" />
+				<input type="hidden" name="selected_colour" value="<?php echo esc_attr( $colour ); ?>" />
+				<?php wp_nonce_field( 'guru_redeem_reward_' . $reward_id ); ?>
+
+				<div class="guru-cr-grid">
+					<div>
+						<h1 class="guru-cr-title">Confirm your reward</h1>
+
+						<div class="guru-cr-card">
+							<div class="guru-cr-thumb">
+								<?php if ( $img_url ) : ?>
+									<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" />
+								<?php endif; ?>
+							</div>
+							<div>
+								<?php if ( '' !== $brand ) : ?>
+									<div class="guru-cr-brand"><?php echo esc_html( strtoupper( $brand ) ); ?></div>
+								<?php endif; ?>
+								<div class="guru-cr-name"><?php echo esc_html( $r->post_title ); ?><?php echo '' !== $colour ? ' (' . esc_html( $colour ) . ')' : ''; ?></div>
+								<div class="guru-cr-pts"><?php echo number_format( $pts_req ); ?> points</div>
+							</div>
+						</div>
+
+						<h2 class="guru-cr-subhead">Delivery details</h2>
+						<div class="guru-cr-field">
+							<label>FULL NAME</label>
+							<input type="text" name="delivery_name" required placeholder="Name" value="<?php echo esc_attr( $def_name ); ?>" />
+						</div>
+						<div class="guru-cr-field">
+							<label>ADDRESS</label>
+							<input type="text" name="delivery_address" required placeholder="Street address" value="<?php echo esc_attr( $def_addr ); ?>" />
+						</div>
+						<div class="guru-cr-two">
+							<div class="guru-cr-field">
+								<label>CITY</label>
+								<input type="text" name="delivery_city" required placeholder="City" value="<?php echo esc_attr( $def_city ); ?>" />
+							</div>
+							<div class="guru-cr-field">
+								<label>COUNTRY</label>
+								<input type="text" name="delivery_country" required placeholder="Country" value="<?php echo esc_attr( $def_ctry ); ?>" />
+							</div>
+						</div>
+						<div class="guru-cr-field">
+							<label>PHONE</label>
+							<input type="text" name="delivery_phone" required placeholder="Phone number" value="<?php echo esc_attr( $def_phone ); ?>" />
+						</div>
+					</div>
+
+					<div>
+						<div class="guru-cr-box">
+							<h2 class="guru-cr-subhead">Your redemption</h2>
+							<div class="guru-cr-row">
+								<span>Reward</span>
+								<strong><?php echo esc_html( $r->post_title ); ?></strong>
+							</div>
+							<div class="guru-cr-row">
+								<span>Points used</span>
+								<strong><?php echo number_format( $pts_req ); ?></strong>
+							</div>
+							<div class="guru-cr-row">
+								<span>Your balance now</span>
+								<strong><?php echo number_format( $points ); ?></strong>
+							</div>
+							<div class="guru-cr-row is-total">
+								<span>Balance after</span>
+								<strong><?php echo number_format( $bal_after ); ?></strong>
+							</div>
+
+							<label class="guru-cr-terms">
+								<input type="checkbox" name="agree_rewards_terms" value="1" required />
+								<span>I agree to the rewards terms.</span>
+							</label>
+
+							<button type="submit" class="guru-cr-submit" <?php disabled( ! $can_buy ); ?>>
+								<?php echo $can_buy ? 'CONFIRM REDEMPTION' : number_format( max( 0, $pts_req - $points ) ) . ' MORE POINTS REQUIRED'; ?>
+							</button>
+
+							<p class="guru-cr-note">Your points are deducted when you confirm, and the piece is reserved for you.</p>
+						</div>
+					</div>
+				</div>
+			</form>
+		</div>
 		<?php
 		return ob_get_clean();
 	}
@@ -734,6 +899,16 @@ class Guru_Engine_Rewards {
 		}
 
 		$ref = 'RWD-' . strtoupper( wp_generate_password( 6, false, false ) );
+		$delivery = array(
+			'name'    => isset( $_POST['delivery_name'] ) ? sanitize_text_field( wp_unslash( $_POST['delivery_name'] ) ) : '',
+			'address' => isset( $_POST['delivery_address'] ) ? sanitize_text_field( wp_unslash( $_POST['delivery_address'] ) ) : '',
+			'city'    => isset( $_POST['delivery_city'] ) ? sanitize_text_field( wp_unslash( $_POST['delivery_city'] ) ) : '',
+			'country' => isset( $_POST['delivery_country'] ) ? sanitize_text_field( wp_unslash( $_POST['delivery_country'] ) ) : '',
+			'phone'   => isset( $_POST['delivery_phone'] ) ? sanitize_text_field( wp_unslash( $_POST['delivery_phone'] ) ) : '',
+			'colour'  => isset( $_POST['selected_colour'] ) ? sanitize_text_field( wp_unslash( $_POST['selected_colour'] ) ) : '',
+		);
+		update_option( 'guru_redemption_meta_' . $ref, $delivery, false );
+
 		$wpdb->insert(
 			$table,
 			array(
