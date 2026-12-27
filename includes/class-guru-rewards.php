@@ -154,6 +154,11 @@ class Guru_Engine_Rewards {
 			)
 		);
 
+		$detail_id = isset( $_GET['reward_id'] ) ? absint( $_GET['reward_id'] ) : 0;
+		if ( $detail_id > 0 && 'guru_reward' === get_post_type( $detail_id ) && 'publish' === get_post_status( $detail_id ) ) {
+			return self::render_single_reward_detail( $detail_id, $is_logged_in, $user_id, $status, $points, $rewards );
+		}
+
 		$categories = array();
 		foreach ( $rewards as $r ) {
 			$cat = trim( (string) get_post_meta( $r->ID, '_guru_reward_category', true ) );
@@ -255,17 +260,20 @@ class Guru_Engine_Rewards {
 						$can_buy      = ( $is_logged_in && $status['valid'] && ( $is_unlimited || $stock > 0 ) && $points >= $pts_req );
 						$pct          = min( 100, (int) round( ( $points / $pts_req ) * 100 ) );
 						$need_more    = max( 0, $pts_req - $points );
+						$detail_url   = add_query_arg( 'reward_id', $r->ID, self::get_portal_url() );
 						?>
 						<div class="guru-rwd-card" data-cat="<?php echo esc_attr( strtolower( $cat ) ); ?>">
-							<div class="guru-rwd-img-box">
-								<?php if ( $img_url ) : ?>
-									<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" />
-								<?php else : ?>
-									<span style="color:#64748b; font-weight:600;">Seeker + Reward</span>
-								<?php endif; ?>
-							</div>
-							<div class="guru-rwd-brand"><?php echo esc_html( strtoupper( $brand ) ); ?></div>
-							<h4 class="guru-rwd-name"><?php echo esc_html( $r->post_title ); ?></h4>
+							<a href="<?php echo esc_url( $detail_url ); ?>" style="text-decoration:none; color:inherit; display:block;">
+								<div class="guru-rwd-img-box">
+									<?php if ( $img_url ) : ?>
+										<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" />
+									<?php else : ?>
+										<span style="color:#64748b; font-weight:600;">Seeker + Reward</span>
+									<?php endif; ?>
+								</div>
+								<div class="guru-rwd-brand"><?php echo esc_html( strtoupper( $brand ) ); ?></div>
+								<h4 class="guru-rwd-name"><?php echo esc_html( $r->post_title ); ?></h4>
+							</a>
 							<div class="guru-rwd-pts"><?php echo number_format( $pts_req ); ?> points</div>
 							<div class="guru-rwd-avail">
 								<?php
@@ -430,6 +438,242 @@ class Guru_Engine_Rewards {
 				</div>
 			</div>
 		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Renders the single Reward Details page (?reward_id=...) matching the client design.
+	 *
+	 * @param int   $reward_id    Reward ID.
+	 * @param bool  $is_logged_in Logged in flag.
+	 * @param int   $user_id      User ID.
+	 * @param array $status       Member status.
+	 * @param int   $points       User Guru Points balance.
+	 * @param array $all_rewards  All published rewards for "More rewards".
+	 * @return string
+	 */
+	private static function render_single_reward_detail( $reward_id, $is_logged_in, $user_id, $status, $points, $all_rewards ) {
+		$r          = get_post( $reward_id );
+		$portal_url = self::get_portal_url();
+		$pts_req    = max( 1, (int) get_post_meta( $reward_id, '_guru_reward_points', true ) );
+		$stock      = (int) get_post_meta( $reward_id, '_guru_reward_stock', true );
+		$init_stock = max( $stock, (int) get_post_meta( $reward_id, '_guru_reward_initial_stock', true ) );
+		$is_unlim   = ( $stock <= 0 );
+		$images     = self::get_reward_images( $reward_id );
+		$brand      = trim( (string) get_post_meta( $reward_id, '_guru_reward_brand', true ) );
+		$cat        = trim( (string) get_post_meta( $reward_id, '_guru_reward_category', true ) );
+		$ref        = trim( (string) get_post_meta( $reward_id, '_guru_reward_reference', true ) );
+		$colours_raw = trim( (string) get_post_meta( $reward_id, '_guru_reward_colours', true ) );
+		$colours    = array();
+		if ( '' !== $colours_raw ) {
+			foreach ( explode( ',', $colours_raw ) as $part ) {
+				$pieces = array_map( 'trim', explode( ':', $part ) );
+				if ( ! empty( $pieces[0] ) ) {
+					$colours[] = array(
+						'name' => $pieces[0],
+						'hex'  => ! empty( $pieces[1] ) ? $pieces[1] : '#13266E',
+					);
+				}
+			}
+		}
+
+		$can_buy   = ( $is_logged_in && $status['valid'] && ( $is_unlim || $stock > 0 ) && $points >= $pts_req );
+		$pct       = min( 100, (int) round( ( $points / $pts_req ) * 100 ) );
+		$need_more = max( 0, $pts_req - $points );
+		$more      = array();
+		foreach ( $all_rewards as $other ) {
+			if ( (int) $other->ID !== (int) $reward_id ) {
+				$more[] = $other;
+			}
+			if ( count( $more ) >= 3 ) {
+				break;
+			}
+		}
+
+		ob_start();
+		?>
+		<style id="guru-reward-detail-css">
+			.guru-rd-wrap { max-width: 1120px; margin: 30px auto 50px; padding: 0 20px; }
+			.guru-rd-back { display: inline-block; font-size: 12px; color: #64748b; text-decoration: none; margin-bottom: 20px; }
+			.guru-rd-back:hover { color: #13266E; }
+			.guru-rd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; align-items: start; margin-bottom: 56px; }
+			.guru-rd-main-img { width: 100%; height: 430px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 12px; }
+			.guru-rd-main-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+			.guru-rd-thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+			.guru-rd-thumb { height: 92px; background: #f1f5f9; border: 1.5px solid transparent; overflow: hidden; cursor: pointer; padding: 0; }
+			.guru-rd-thumb.is-active { border-color: #13266E; }
+			.guru-rd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+			.guru-rd-brand { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
+			.guru-rd-title { margin: 0 0 8px; font-size: 32px; font-weight: 400; color: #0f172a; line-height: 1.2; }
+			.guru-rd-pts { font-size: 20px; font-weight: 400; color: #13266E; margin-bottom: 4px; }
+			.guru-rd-avail { font-size: 12px; color: #64748b; margin-bottom: 18px; }
+			.guru-rd-swatches { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+			.guru-rd-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #cbd5e1; cursor: pointer; padding: 0; }
+			.guru-rd-swatch.is-active { border-color: #13266E; box-shadow: 0 0 0 2px #ffffff inset; }
+			.guru-rd-desc { font-size: 14px; line-height: 1.65; color: #334155; margin: 16px 0 22px; }
+			.guru-rd-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding: 14px 0; margin-bottom: 22px; font-size: 12px; }
+			.guru-rd-spec-row { display: flex; justify-content: space-between; gap: 10px; }
+			.guru-rd-spec-k { color: #64748b; }
+			.guru-rd-spec-v { color: #0f172a; font-weight: 500; }
+			.guru-rd-box { border: 1px solid #cbd5e1; padding: 18px 20px; margin-bottom: 10px; background: #ffffff; }
+			.guru-rd-box-top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #0f172a; margin-bottom: 10px; }
+			.guru-rd-prog-track { width: 100%; height: 2px; background: #e2e8f0; margin-bottom: 6px; }
+			.guru-rd-prog-fill { height: 100%; background: #13266E; }
+			.guru-rd-btn-navy { width: 100%; padding: 12px 16px; background: #13266E; color: #ffffff; border: 1px solid #13266E; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; display: block; text-align: center; text-decoration: none; }
+			.guru-rd-btn-outline { width: 100%; padding: 12px 16px; background: #ffffff; color: #64748b; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: not-allowed; }
+			.guru-rd-more-title { font-size: 22px; font-weight: 400; color: #0f172a; margin: 0 0 18px; }
+			.guru-rd-more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+			.guru-rd-more-card { text-decoration: none; color: inherit; display: block; }
+			.guru-rd-more-img { width: 100%; height: 190px; background: #f1f5f9; overflow: hidden; margin-bottom: 10px; }
+			.guru-rd-more-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+			@media (max-width: 860px) { .guru-rd-grid { grid-template-columns: 1fr; gap: 28px; } .guru-rd-more-grid { grid-template-columns: 1fr; } }
+		</style>
+
+		<div class="guru-rd-wrap">
+			<a href="<?php echo esc_url( $portal_url ); ?>" class="guru-rd-back">&larr; Back to rewards</a>
+
+			<div class="guru-rd-grid">
+				<div>
+					<div class="guru-rd-main-img">
+						<?php if ( ! empty( $images ) ) : ?>
+							<img id="guru-rd-main-photo" src="<?php echo esc_url( $images[0] ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" />
+						<?php else : ?>
+							<span style="color:#64748b; font-weight:600;">Seeker + Reward</span>
+						<?php endif; ?>
+					</div>
+					<?php if ( count( $images ) > 1 ) : ?>
+						<div class="guru-rd-thumbs">
+							<?php foreach ( $images as $idx => $iurl ) : ?>
+								<button type="button" class="guru-rd-thumb <?php echo 0 === $idx ? 'is-active' : ''; ?>" data-src="<?php echo esc_url( $iurl ); ?>">
+									<img src="<?php echo esc_url( $iurl ); ?>" alt="" />
+								</button>
+							<?php endforeach; ?>
+						</div>
+					<?php endif; ?>
+				</div>
+
+				<div>
+					<?php if ( '' !== $brand ) : ?>
+						<div class="guru-rd-brand"><?php echo esc_html( strtoupper( $brand ) ); ?></div>
+					<?php endif; ?>
+					<h1 class="guru-rd-title"><?php echo esc_html( $r->post_title ); ?></h1>
+					<div class="guru-rd-pts"><?php echo number_format( $pts_req ); ?> points</div>
+					<?php if ( $stock > 0 ) : ?>
+						<div class="guru-rd-avail"><?php echo esc_html( $stock . ' of ' . $init_stock . ' available' ); ?></div>
+					<?php endif; ?>
+
+					<?php if ( ! empty( $colours ) ) : ?>
+						<div style="margin-bottom:16px;">
+							<div style="font-size:10px; font-weight:700; letter-spacing:0.1em; color:#64748b; text-transform:uppercase; margin-bottom:6px;">COLOUR</div>
+							<div class="guru-rd-swatches">
+								<?php foreach ( $colours as $ci => $c ) : ?>
+									<button type="button" class="guru-rd-swatch <?php echo 0 === $ci ? 'is-active' : ''; ?>" data-name="<?php echo esc_attr( $c['name'] ); ?>" style="background:<?php echo esc_attr( $c['hex'] ); ?>;" title="<?php echo esc_attr( $c['name'] ); ?>"></button>
+								<?php endforeach; ?>
+							</div>
+							<div id="guru-rd-colour-label" style="font-size:12px; color:#64748b;"><?php echo esc_html( $colours[0]['name'] ); ?></div>
+						</div>
+					<?php endif; ?>
+
+					<div class="guru-rd-desc"><?php echo wp_kses_post( wpautop( $r->post_content ) ); ?></div>
+
+					<?php if ( '' !== $brand || '' !== $ref || '' !== $cat || ! empty( $colours ) ) : ?>
+						<div class="guru-rd-specs">
+							<?php if ( '' !== $brand ) : ?>
+								<div class="guru-rd-spec-row"><span class="guru-rd-spec-k">Brand</span><span class="guru-rd-spec-v"><?php echo esc_html( $brand ); ?></span></div>
+							<?php endif; ?>
+							<?php if ( '' !== $ref ) : ?>
+								<div class="guru-rd-spec-row"><span class="guru-rd-spec-k">Reference</span><span class="guru-rd-spec-v"><?php echo esc_html( $ref ); ?></span></div>
+							<?php endif; ?>
+							<?php if ( ! empty( $colours ) ) : ?>
+								<div class="guru-rd-spec-row"><span class="guru-rd-spec-k">Colour</span><span class="guru-rd-spec-v" id="guru-rd-spec-colour"><?php echo esc_html( $colours[0]['name'] ); ?></span></div>
+							<?php endif; ?>
+							<?php if ( '' !== $cat ) : ?>
+								<div class="guru-rd-spec-row"><span class="guru-rd-spec-k">Type</span><span class="guru-rd-spec-v"><?php echo esc_html( $cat ); ?></span></div>
+							<?php endif; ?>
+						</div>
+					<?php endif; ?>
+
+					<div class="guru-rd-box">
+						<?php if ( $is_logged_in && $status['valid'] ) : ?>
+							<div class="guru-rd-box-top">
+								<span>Your Guru Points</span>
+								<strong><?php echo number_format( $points ); ?></strong>
+							</div>
+							<div class="guru-rd-prog-track">
+								<div class="guru-rd-prog-fill" style="width:<?php echo (int) $pct; ?>%;"></div>
+							</div>
+							<div style="font-size:11px; color:#64748b; margin-bottom:14px;"><?php echo number_format( $points ); ?> of <?php echo number_format( $pts_req ); ?> points</div>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0 0 10px;">
+								<input type="hidden" name="action" value="guru_redeem_reward" />
+								<input type="hidden" name="reward_id" value="<?php echo (int) $reward_id; ?>" />
+								<?php wp_nonce_field( 'guru_redeem_reward_' . $reward_id ); ?>
+								<?php if ( $can_buy ) : ?>
+									<button type="submit" class="guru-rd-btn-navy">REDEEM</button>
+								<?php else : ?>
+									<button type="button" disabled class="guru-rd-btn-outline"><?php echo number_format( $need_more ); ?> MORE POINTS</button>
+								<?php endif; ?>
+							</form>
+							<div style="text-align:center;">
+								<a href="<?php echo esc_url( home_url( '/explore/' ) ); ?>" style="font-size:11px; color:#64748b; text-decoration:underline;">Earn more Guru Points</a>
+							</div>
+						<?php else : ?>
+							<div style="font-size:13px; color:#475569; margin-bottom:12px;">Seeker + membership is required to redeem rewards with Guru Points.</div>
+							<a href="<?php echo esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ); ?>" class="guru-rd-btn-navy">JOIN SEEKER + (US$199/YR)</a>
+						<?php endif; ?>
+					</div>
+					<div style="font-size:11px; color:#64748b;">Available while stock lasts. Points have no cash value.</div>
+				</div>
+			</div>
+
+			<?php if ( ! empty( $more ) ) : ?>
+				<h2 class="guru-rd-more-title">More rewards</h2>
+				<div class="guru-rd-more-grid">
+					<?php foreach ( $more as $m ) : ?>
+						<?php
+						$m_imgs  = self::get_reward_images( $m->ID );
+						$m_img   = ! empty( $m_imgs ) ? $m_imgs[0] : '';
+						$m_brand = trim( (string) get_post_meta( $m->ID, '_guru_reward_brand', true ) );
+						$m_pts   = max( 1, (int) get_post_meta( $m->ID, '_guru_reward_points', true ) );
+						$m_url   = add_query_arg( 'reward_id', $m->ID, $portal_url );
+						?>
+						<a href="<?php echo esc_url( $m_url ); ?>" class="guru-rd-more-card">
+							<div class="guru-rd-more-img">
+								<?php if ( $m_img ) : ?>
+									<img src="<?php echo esc_url( $m_img ); ?>" alt="<?php echo esc_attr( $m->post_title ); ?>" />
+								<?php endif; ?>
+							</div>
+							<div style="font-size:10px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color:#64748b; margin-bottom:3px;"><?php echo esc_html( strtoupper( $m_brand ) ); ?></div>
+							<div style="font-size:16px; font-weight:500; color:#0f172a; margin-bottom:4px;"><?php echo esc_html( $m->post_title ); ?></div>
+							<div style="font-size:15px; color:#0f172a;"><?php echo number_format( $m_pts ); ?> points</div>
+						</a>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+
+		<script>
+		(function(){
+			var mainPhoto = document.getElementById('guru-rd-main-photo');
+			document.querySelectorAll('.guru-rd-thumb').forEach(function(th){
+				th.addEventListener('click', function(){
+					document.querySelectorAll('.guru-rd-thumb').forEach(function(t){ t.classList.remove('is-active'); });
+					th.classList.add('is-active');
+					if(mainPhoto && th.dataset.src) mainPhoto.src = th.dataset.src;
+				});
+			});
+			document.querySelectorAll('.guru-rd-swatch').forEach(function(sw){
+				sw.addEventListener('click', function(){
+					document.querySelectorAll('.guru-rd-swatch').forEach(function(s){ s.classList.remove('is-active'); });
+					sw.classList.add('is-active');
+					var lbl = document.getElementById('guru-rd-colour-label');
+					var sp = document.getElementById('guru-rd-spec-colour');
+					if(lbl) lbl.textContent = sw.dataset.name;
+					if(sp) sp.textContent = sw.dataset.name;
+				});
+			});
+		})();
+		</script>
 		<?php
 		return ob_get_clean();
 	}
@@ -795,6 +1039,17 @@ class Guru_Engine_Rewards {
 					</div>
 				</div>
 
+				<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+					<div>
+						<label style="display:block; font-weight:600; margin-bottom:4px;">Reference Code (optional, e.g. 92653004)</label>
+						<input type="text" name="reference_code" style="width:100%;" value="<?php echo $edit_reward ? esc_attr( (string) get_post_meta( $edit_reward->ID, '_guru_reward_reference', true ) ) : ''; ?>" />
+					</div>
+					<div>
+						<label style="display:block; font-weight:600; margin-bottom:4px;">Colours (optional, e.g. Silver:#cbd5e1, Navy:#13266E)</label>
+						<input type="text" name="colours" style="width:100%;" placeholder="Silver:#cbd5e1, Navy:#13266E, Black:#0f172a" value="<?php echo $edit_reward ? esc_attr( (string) get_post_meta( $edit_reward->ID, '_guru_reward_colours', true ) ) : ''; ?>" />
+					</div>
+				</div>
+
 				<div style="display:flex; gap:10px; align-items:center;">
 					<button type="submit" class="button button-primary"><?php echo $edit_reward ? 'Update Reward Item' : 'Add Reward Item'; ?></button>
 					<?php if ( $edit_reward ) : ?>
@@ -958,6 +1213,8 @@ class Guru_Engine_Rewards {
 		$pts    = isset( $_POST['points_required'] ) ? max( 1, absint( $_POST['points_required'] ) ) : 100;
 		$stock  = isset( $_POST['stock'] ) ? max( 0, absint( $_POST['stock'] ) ) : 0;
 		$limit  = isset( $_POST['limit_per_user'] ) ? max( 0, absint( $_POST['limit_per_user'] ) ) : 0;
+		$ref    = isset( $_POST['reference_code'] ) ? sanitize_text_field( wp_unslash( $_POST['reference_code'] ) ) : '';
+		$cols   = isset( $_POST['colours'] ) ? sanitize_text_field( wp_unslash( $_POST['colours'] ) ) : '';
 
 		if ( $title ) {
 			$pid = wp_insert_post(
@@ -971,6 +1228,8 @@ class Guru_Engine_Rewards {
 			if ( $pid && ! is_wp_error( $pid ) ) {
 				update_post_meta( $pid, '_guru_reward_brand', $brand );
 				update_post_meta( $pid, '_guru_reward_category', $cat );
+				update_post_meta( $pid, '_guru_reward_reference', $ref );
+				update_post_meta( $pid, '_guru_reward_colours', $cols );
 				update_post_meta( $pid, '_guru_reward_images', $imgs );
 				update_post_meta( $pid, '_guru_reward_image', $img );
 				update_post_meta( $pid, '_guru_reward_points', $pts );
@@ -1006,6 +1265,8 @@ class Guru_Engine_Rewards {
 		$pts       = isset( $_POST['points_required'] ) ? max( 1, absint( $_POST['points_required'] ) ) : 100;
 		$stock     = isset( $_POST['stock'] ) ? max( 0, absint( $_POST['stock'] ) ) : 0;
 		$limit     = isset( $_POST['limit_per_user'] ) ? max( 0, absint( $_POST['limit_per_user'] ) ) : 0;
+		$ref       = isset( $_POST['reference_code'] ) ? sanitize_text_field( wp_unslash( $_POST['reference_code'] ) ) : '';
+		$cols      = isset( $_POST['colours'] ) ? sanitize_text_field( wp_unslash( $_POST['colours'] ) ) : '';
 
 		if ( $reward_id > 0 && 'guru_reward' === get_post_type( $reward_id ) && $title ) {
 			wp_update_post(
@@ -1017,6 +1278,8 @@ class Guru_Engine_Rewards {
 			);
 			update_post_meta( $reward_id, '_guru_reward_brand', $brand );
 			update_post_meta( $reward_id, '_guru_reward_category', $cat );
+			update_post_meta( $reward_id, '_guru_reward_reference', $ref );
+			update_post_meta( $reward_id, '_guru_reward_colours', $cols );
 			update_post_meta( $reward_id, '_guru_reward_images', $imgs );
 			update_post_meta( $reward_id, '_guru_reward_image', $img );
 			update_post_meta( $reward_id, '_guru_reward_points', $pts );
