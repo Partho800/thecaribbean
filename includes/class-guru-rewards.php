@@ -199,17 +199,31 @@ class Guru_Engine_Rewards {
 						$pts_req      = (int) get_post_meta( $r->ID, '_guru_reward_points', true );
 						$stock        = (int) get_post_meta( $r->ID, '_guru_reward_stock', true );
 						$is_unlimited = ( $stock <= 0 );
-						$img_url      = (string) get_post_meta( $r->ID, '_guru_reward_image', true );
+						$images       = self::get_reward_images( $r->ID );
+						$img_count    = count( $images );
 						$limit        = (int) get_post_meta( $r->ID, '_guru_reward_limit_per_user', true );
 						$can_buy      = ( $is_logged_in && $status['valid'] && ( $is_unlimited || $stock > 0 ) && $points >= $pts_req );
 						$full_desc    = trim( wp_strip_all_tags( $r->post_content ) );
 						$short_desc   = wp_trim_words( $full_desc, 18, '...' );
 						$has_more     = ( $short_desc !== $full_desc && strlen( $full_desc ) > strlen( $short_desc ) );
 						?>
-						<div style="background:#ffffff; border:1px solid #e2e8f0; display:flex; flex-direction:column;">
-							<div style="width:100%; height:220px; background:#f8fafc; overflow:hidden;">
-								<?php if ( $img_url ) : ?>
-									<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" style="width:100%; height:100%; object-fit:cover; display:block;" />
+						<div class="guru-rwd-card" style="background:#ffffff; border:1px solid #e2e8f0; display:flex; flex-direction:column;">
+							<div class="guru-rwd-carousel" data-images="<?php echo esc_attr( wp_json_encode( $images ) ); ?>" data-title="<?php echo esc_attr( $r->post_title ); ?>" style="position:relative; width:100%; height:220px; background:#f8fafc; overflow:hidden;">
+								<?php if ( $img_count > 0 ) : ?>
+									<div class="guru-rwd-slides" style="display:flex; width:100%; height:100%; transition:transform 0.4s ease;">
+										<?php foreach ( $images as $idx => $iurl ) : ?>
+											<img src="<?php echo esc_url( $iurl ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" data-idx="<?php echo (int) $idx; ?>" class="guru-rwd-slide-img" style="min-width:100%; width:100%; height:100%; object-fit:cover; display:block; cursor:zoom-in;" />
+										<?php endforeach; ?>
+									</div>
+									<?php if ( $img_count > 1 ) : ?>
+										<button type="button" class="guru-rwd-prev" aria-label="Previous image" style="position:absolute; left:8px; top:50%; transform:translateY(-50%); width:28px; height:28px; background:rgba(19,38,110,0.78); color:#ffffff; border:none; font-size:16px; line-height:1; cursor:pointer; z-index:3;">&lsaquo;</button>
+										<button type="button" class="guru-rwd-next" aria-label="Next image" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); width:28px; height:28px; background:rgba(19,38,110,0.78); color:#ffffff; border:none; font-size:16px; line-height:1; cursor:pointer; z-index:3;">&rsaquo;</button>
+										<div class="guru-rwd-dots" style="position:absolute; bottom:8px; left:0; right:0; display:flex; justify-content:center; gap:6px; z-index:3;">
+											<?php for ( $d = 0; $d < $img_count; $d++ ) : ?>
+												<span class="guru-rwd-dot" data-idx="<?php echo (int) $d; ?>" style="width:7px; height:7px; background:<?php echo 0 === $d ? '#ffffff' : 'rgba(255,255,255,0.45)'; ?>; cursor:pointer; display:inline-block;"></span>
+											<?php endfor; ?>
+										</div>
+									<?php endif; ?>
 								<?php else : ?>
 									<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#64748b; font-weight:600;">Seeker + Reward</div>
 								<?php endif; ?>
@@ -264,6 +278,93 @@ class Guru_Engine_Rewards {
 					No rewards are currently available in the store. Please check back soon.
 				</div>
 			<?php endif; ?>
+
+			<div id="guru-rwd-lightbox" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.88); z-index:999999; align-items:center; justify-content:center; padding:20px;">
+				<button type="button" id="guru-rwd-lb-close" aria-label="Close" style="position:absolute; top:18px; right:22px; background:none; border:none; color:#ffffff; font-size:32px; line-height:1; cursor:pointer;">&times;</button>
+				<button type="button" id="guru-rwd-lb-prev" aria-label="Previous" style="position:absolute; left:18px; top:50%; transform:translateY(-50%); width:42px; height:42px; background:rgba(255,255,255,0.16); color:#ffffff; border:none; font-size:26px; cursor:pointer;">&lsaquo;</button>
+				<div style="max-width:90vw; max-height:88vh; text-align:center;">
+					<img id="guru-rwd-lb-img" src="" alt="" style="max-width:90vw; max-height:78vh; object-fit:contain; display:block; margin:0 auto; background:#0f172a;" />
+					<div id="guru-rwd-lb-caption" style="color:#ffffff; margin-top:10px; font-size:14px; font-weight:600;"></div>
+				</div>
+				<button type="button" id="guru-rwd-lb-next" aria-label="Next" style="position:absolute; right:18px; top:50%; transform:translateY(-50%); width:42px; height:42px; background:rgba(255,255,255,0.16); color:#ffffff; border:none; font-size:26px; cursor:pointer;">&rsaquo;</button>
+			</div>
+
+			<script>
+			(function(){
+				var lb = document.getElementById('guru-rwd-lightbox');
+				var lbImg = document.getElementById('guru-rwd-lb-img');
+				var lbCap = document.getElementById('guru-rwd-lb-caption');
+				var lbPrev = document.getElementById('guru-rwd-lb-prev');
+				var lbNext = document.getElementById('guru-rwd-lb-next');
+				var lbClose = document.getElementById('guru-rwd-lb-close');
+				var lbImages = [], lbTitle = '', lbIdx = 0;
+
+				function renderLb(){
+					if(!lbImages.length) return;
+					lbImg.src = lbImages[lbIdx];
+					lbCap.textContent = lbTitle + (lbImages.length > 1 ? ' (' + (lbIdx + 1) + ' / ' + lbImages.length + ')' : '');
+					lbPrev.style.display = lbImages.length > 1 ? 'block' : 'none';
+					lbNext.style.display = lbImages.length > 1 ? 'block' : 'none';
+				}
+				function openLb(imgs, title, idx){
+					lbImages = imgs || [];
+					lbTitle = title || '';
+					lbIdx = idx || 0;
+					renderLb();
+					lb.style.display = 'flex';
+				}
+				function closeLb(){ lb.style.display = 'none'; }
+
+				if(lbClose) lbClose.addEventListener('click', closeLb);
+				if(lb) lb.addEventListener('click', function(e){ if(e.target === lb) closeLb(); });
+				if(lbPrev) lbPrev.addEventListener('click', function(e){ e.stopPropagation(); lbIdx = (lbIdx - 1 + lbImages.length) % lbImages.length; renderLb(); });
+				if(lbNext) lbNext.addEventListener('click', function(e){ e.stopPropagation(); lbIdx = (lbIdx + 1) % lbImages.length; renderLb(); });
+				document.addEventListener('keydown', function(e){
+					if(lb.style.display !== 'flex') return;
+					if(e.key === 'Escape') closeLb();
+					if(e.key === 'ArrowLeft' && lbImages.length > 1){ lbIdx = (lbIdx - 1 + lbImages.length) % lbImages.length; renderLb(); }
+					if(e.key === 'ArrowRight' && lbImages.length > 1){ lbIdx = (lbIdx + 1) % lbImages.length; renderLb(); }
+				});
+
+				document.querySelectorAll('.guru-rwd-carousel').forEach(function(car){
+					var imgs = [];
+					try { imgs = JSON.parse(car.getAttribute('data-images') || '[]'); } catch(err){}
+					var title = car.getAttribute('data-title') || '';
+					var slides = car.querySelector('.guru-rwd-slides');
+					var dots = car.querySelectorAll('.guru-rwd-dot');
+					var cur = 0, timer = null;
+
+					function go(n){
+						if(!imgs.length || !slides) return;
+						cur = (n + imgs.length) % imgs.length;
+						slides.style.transform = 'translateX(-' + (cur * 100) + '%)';
+						dots.forEach(function(dt, i){
+							dt.style.background = (i === cur) ? '#ffffff' : 'rgba(255,255,255,0.45)';
+						});
+					}
+
+					var prevBtn = car.querySelector('.guru-rwd-prev');
+					var nextBtn = car.querySelector('.guru-rwd-next');
+					if(prevBtn) prevBtn.addEventListener('click', function(e){ e.stopPropagation(); go(cur - 1); });
+					if(nextBtn) nextBtn.addEventListener('click', function(e){ e.stopPropagation(); go(cur + 1); });
+					dots.forEach(function(dt){
+						dt.addEventListener('click', function(e){ e.stopPropagation(); go(parseInt(dt.getAttribute('data-idx'), 10) || 0); });
+					});
+
+					car.querySelectorAll('.guru-rwd-slide-img').forEach(function(im){
+						im.addEventListener('click', function(){
+							openLb(imgs, title, parseInt(im.getAttribute('data-idx'), 10) || 0);
+						});
+					});
+
+					if(imgs.length > 1){
+						timer = setInterval(function(){ go(cur + 1); }, 3500);
+						car.addEventListener('mouseenter', function(){ if(timer) clearInterval(timer); });
+						car.addEventListener('mouseleave', function(){ timer = setInterval(function(){ go(cur + 1); }, 3500); });
+					}
+				});
+			})();
+			</script>
 
 			<?php
 			if ( $is_logged_in && $user_id > 0 && class_exists( 'Guru_Engine_Frontend' ) ) {
@@ -694,11 +795,18 @@ class Guru_Engine_Rewards {
 				</div>
 
 				<div>
-					<label style="display:block; font-weight:600; margin-bottom:4px;">Product Image</label>
-					<div style="display:flex; gap:8px; align-items:center;">
-						<input type="url" id="guru-reward-image-url" name="image_url" style="flex:1;" placeholder="https://..." value="<?php echo $edit_reward ? esc_attr( (string) get_post_meta( $edit_reward->ID, '_guru_reward_image', true ) ) : ''; ?>" />
-						<button type="button" class="button" id="guru-reward-upload-btn">Select Image</button>
+					<label style="display:block; font-weight:600; margin-bottom:4px;">Product Images (Upload / Select Multiple for Carousel)</label>
+					<?php $edit_imgs = $edit_reward ? self::get_reward_images( $edit_reward->ID ) : array(); ?>
+					<div id="guru-reward-images-list" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+						<?php foreach ( $edit_imgs as $e_url ) : ?>
+							<div class="guru-rwd-admin-thumb" style="position:relative; width:80px; height:80px; border:1px solid #cbd5e1; background:#f8fafc;">
+								<img src="<?php echo esc_url( $e_url ); ?>" style="width:100%; height:100%; object-fit:cover; display:block;" />
+								<input type="hidden" name="image_urls[]" value="<?php echo esc_url( $e_url ); ?>" />
+								<button type="button" class="guru-rwd-admin-del" onclick="this.parentNode.remove();" style="position:absolute; top:2px; right:2px; width:20px; height:20px; background:#dc2666; color:#fff; border:none; font-size:13px; line-height:1; cursor:pointer;">&times;</button>
+							</div>
+						<?php endforeach; ?>
 					</div>
+					<button type="button" class="button" id="guru-reward-upload-btn">+ Upload / Select Images</button>
 				</div>
 
 				<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
@@ -728,10 +836,17 @@ class Guru_Engine_Rewards {
 			jQuery(function($){
 				$('#guru-reward-upload-btn').on('click', function(e){
 					e.preventDefault();
-					var frame = wp.media({ title: 'Select Reward Image', button: { text: 'Use Image' }, multiple: false });
+					var frame = wp.media({ title: 'Select Reward Images', button: { text: 'Add Images' }, multiple: true });
 					frame.on('select', function(){
-						var att = frame.state().get('selection').first().toJSON();
-						$('#guru-reward-image-url').val(att.url);
+						var selection = frame.state().get('selection').toJSON();
+						selection.forEach(function(att){
+							if (!att || !att.url) return;
+							var box = $('<div class="guru-rwd-admin-thumb" style="position:relative; width:80px; height:80px; border:1px solid #cbd5e1; background:#f8fafc;"></div>');
+							box.append($('<img>').attr('src', att.url).css({ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }));
+							box.append($('<input type="hidden" name="image_urls[]" />').val(att.url));
+							box.append($('<button type="button" class="guru-rwd-admin-del" style="position:absolute; top:2px; right:2px; width:20px; height:20px; background:#dc2666; color:#fff; border:none; font-size:13px; line-height:1; cursor:pointer;">&times;</button>').on('click', function(){ box.remove(); }));
+							$('#guru-reward-images-list').append(box);
+						});
 					});
 					frame.open();
 				});
@@ -837,6 +952,21 @@ class Guru_Engine_Rewards {
 	}
 
 	/**
+	 * Returns all image URLs for a reward item (supports multi-image gallery + legacy single image).
+	 *
+	 * @param int $reward_id Reward post ID.
+	 * @return array<int, string>
+	 */
+	public static function get_reward_images( $reward_id ) {
+		$imgs = get_post_meta( $reward_id, '_guru_reward_images', true );
+		if ( is_array( $imgs ) && ! empty( $imgs ) ) {
+			return array_values( array_filter( array_map( 'esc_url_raw', $imgs ) ) );
+		}
+		$single = trim( (string) get_post_meta( $reward_id, '_guru_reward_image', true ) );
+		return '' !== $single ? array( $single ) : array();
+	}
+
+	/**
 	 * Saves a new reward item from WP Admin.
 	 */
 	public static function handle_admin_save_reward() {
@@ -845,12 +975,16 @@ class Guru_Engine_Rewards {
 		}
 		check_admin_referer( 'guru_save_reward_item' );
 
-		$title = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
-		$desc  = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';
-		$img   = isset( $_POST['image_url'] ) ? esc_url_raw( wp_unslash( $_POST['image_url'] ) ) : '';
-		$pts   = isset( $_POST['points_required'] ) ? max( 1, absint( $_POST['points_required'] ) ) : 100;
-		$stock = isset( $_POST['stock'] ) ? max( 0, absint( $_POST['stock'] ) ) : 0;
-		$limit = isset( $_POST['limit_per_user'] ) ? max( 0, absint( $_POST['limit_per_user'] ) ) : 0;
+		$title  = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		$desc   = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';
+		$imgs   = isset( $_POST['image_urls'] ) ? array_values( array_filter( array_map( 'esc_url_raw', (array) wp_unslash( $_POST['image_urls'] ) ) ) ) : array();
+		if ( empty( $imgs ) && ! empty( $_POST['image_url'] ) ) {
+			$imgs = array( esc_url_raw( wp_unslash( $_POST['image_url'] ) ) );
+		}
+		$img    = ! empty( $imgs ) ? $imgs[0] : '';
+		$pts    = isset( $_POST['points_required'] ) ? max( 1, absint( $_POST['points_required'] ) ) : 100;
+		$stock  = isset( $_POST['stock'] ) ? max( 0, absint( $_POST['stock'] ) ) : 0;
+		$limit  = isset( $_POST['limit_per_user'] ) ? max( 0, absint( $_POST['limit_per_user'] ) ) : 0;
 
 		if ( $title ) {
 			$pid = wp_insert_post(
@@ -862,6 +996,7 @@ class Guru_Engine_Rewards {
 				)
 			);
 			if ( $pid && ! is_wp_error( $pid ) ) {
+				update_post_meta( $pid, '_guru_reward_images', $imgs );
 				update_post_meta( $pid, '_guru_reward_image', $img );
 				update_post_meta( $pid, '_guru_reward_points', $pts );
 				update_post_meta( $pid, '_guru_reward_stock', $stock );
@@ -885,7 +1020,11 @@ class Guru_Engine_Rewards {
 		$reward_id = isset( $_POST['reward_id'] ) ? absint( $_POST['reward_id'] ) : 0;
 		$title     = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
 		$desc      = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';
-		$img       = isset( $_POST['image_url'] ) ? esc_url_raw( wp_unslash( $_POST['image_url'] ) ) : '';
+		$imgs      = isset( $_POST['image_urls'] ) ? array_values( array_filter( array_map( 'esc_url_raw', (array) wp_unslash( $_POST['image_urls'] ) ) ) ) : array();
+		if ( empty( $imgs ) && ! empty( $_POST['image_url'] ) ) {
+			$imgs = array( esc_url_raw( wp_unslash( $_POST['image_url'] ) ) );
+		}
+		$img       = ! empty( $imgs ) ? $imgs[0] : '';
 		$pts       = isset( $_POST['points_required'] ) ? max( 1, absint( $_POST['points_required'] ) ) : 100;
 		$stock     = isset( $_POST['stock'] ) ? max( 0, absint( $_POST['stock'] ) ) : 0;
 		$limit     = isset( $_POST['limit_per_user'] ) ? max( 0, absint( $_POST['limit_per_user'] ) ) : 0;
@@ -898,6 +1037,7 @@ class Guru_Engine_Rewards {
 					'post_content' => $desc,
 				)
 			);
+			update_post_meta( $reward_id, '_guru_reward_images', $imgs );
 			update_post_meta( $reward_id, '_guru_reward_image', $img );
 			update_post_meta( $reward_id, '_guru_reward_points', $pts );
 			update_post_meta( $reward_id, '_guru_reward_stock', $stock );
