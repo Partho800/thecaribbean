@@ -207,11 +207,11 @@ class Guru_Engine_Rewards {
 						$has_more     = ( $short_desc !== $full_desc && strlen( $full_desc ) > strlen( $short_desc ) );
 						?>
 						<div style="background:#ffffff; border:1px solid #e2e8f0; display:flex; flex-direction:column;">
-							<div style="width:100%; height:220px; background:#f8fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:12px; box-sizing:border-box;">
+							<div style="width:100%; height:220px; background:#f8fafc; overflow:hidden;">
 								<?php if ( $img_url ) : ?>
-									<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" style="width:100%; height:100%; object-fit:contain; display:block;" />
+									<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" style="width:100%; height:100%; object-fit:cover; display:block;" />
 								<?php else : ?>
-									<span style="color:#64748b; font-weight:600;">Seeker + Reward</span>
+									<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#64748b; font-weight:600;">Seeker + Reward</div>
 								<?php endif; ?>
 							</div>
 							<div style="padding:16px; flex:1; display:flex; flex-direction:column;">
