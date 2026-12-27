@@ -154,25 +154,76 @@ class Guru_Engine_Rewards {
 			)
 		);
 
+		$categories = array();
+		foreach ( $rewards as $r ) {
+			$cat = trim( (string) get_post_meta( $r->ID, '_guru_reward_category', true ) );
+			if ( '' !== $cat && ! in_array( $cat, $categories, true ) ) {
+				$categories[] = $cat;
+			}
+		}
+
 		$msg = isset( $_GET['reward_msg'] ) ? sanitize_key( wp_unslash( $_GET['reward_msg'] ) ) : '';
 		ob_start();
 		?>
-		<div class="guru-rewards-portal" style="max-width:1100px; margin:30px auto; padding:0 16px;">
-			<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid #e2e8f0; padding-bottom:16px; margin-bottom:24px;">
+		<style id="guru-rewards-store-css">
+			.guru-rewards-portal { max-width: 1120px; margin: 36px auto; padding: 0 20px; }
+			.guru-rs-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 20px; margin-bottom: 24px; }
+			.guru-rs-title { margin: 0 0 6px; font-size: 32px; font-weight: 400; color: #0f172a; line-height: 1.2; }
+			.guru-rs-sub { margin: 0; font-size: 13px; color: #64748b; }
+			.guru-rs-points-box { background: #13266E; color: #ffffff; padding: 18px 26px; min-width: 240px; }
+			.guru-rs-points-eyebrow { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.75); }
+			.guru-rs-points-num { font-size: 34px; font-weight: 400; line-height: 1.15; margin: 4px 0 8px; color: #ffffff; }
+			.guru-rs-points-link { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #ffffff; text-decoration: underline; }
+			.guru-rs-tabs { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 22px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+			.guru-rs-tab { background: none; border: none; padding: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; }
+			.guru-rs-tab.is-active { color: #0f172a; border-bottom-color: #0f172a; }
+			.guru-rewards-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 24px; align-items: start; }
+			.guru-rwd-card { background: #ffffff; display: flex; flex-direction: column; }
+			.guru-rwd-img-box { width: 100%; height: 230px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 12px; }
+			.guru-rwd-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+			.guru-rwd-brand { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; min-height: 14px; }
+			.guru-rwd-name { margin: 0 0 6px; font-size: 16px; font-weight: 500; color: #0f172a; line-height: 1.35; }
+			.guru-rwd-pts { font-size: 16px; font-weight: 400; color: #0f172a; margin-bottom: 4px; }
+			.guru-rwd-avail { font-size: 11px; color: #64748b; margin-bottom: 10px; min-height: 16px; }
+			.guru-rwd-prog-wrap { margin-bottom: 12px; }
+			.guru-rwd-prog-track { width: 100%; height: 2px; background: #e2e8f0; margin-bottom: 6px; overflow: hidden; }
+			.guru-rwd-prog-fill { height: 100%; background: #13266E; }
+			.guru-rwd-prog-label { font-size: 11px; color: #64748b; }
+			.guru-rwd-btn-navy { width: 100%; padding: 11px 14px; background: #13266E; color: #ffffff; border: 1px solid #13266E; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; border-radius: 0; text-decoration: none; display: block; text-align: center; }
+			.guru-rwd-btn-outline { width: 100%; padding: 11px 14px; background: #ffffff; color: #64748b; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: not-allowed; border-radius: 0; }
+			@media (max-width: 900px) { .guru-rewards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+			@media (max-width: 600px) { .guru-rewards-grid { grid-template-columns: 1fr; } }
+		</style>
+
+		<div class="guru-rewards-portal">
+			<div class="guru-rs-head">
 				<div>
-					<h2 style="margin:0; color:#13266E;">Guru Points Rewards Store</h2>
-					<p style="margin:4px 0 0; color:#64748b;">Curated rewards exclusively redeemable with Guru Points by Seeker + members.</p>
+					<h1 class="guru-rs-title">Guru Rewards</h1>
+					<p class="guru-rs-sub">Redeem your Guru Points for pieces from the collection.</p>
 				</div>
 				<?php if ( $is_logged_in && $status['valid'] ) : ?>
-					<div style="background:#13266E; color:#ffffff; padding:10px 18px; font-weight:600;">
-						Your Balance: <?php echo number_format( $points ); ?> Guru Points
+					<div class="guru-rs-points-box">
+						<div class="guru-rs-points-eyebrow">YOUR GURU POINTS</div>
+						<div class="guru-rs-points-num"><?php echo number_format( $points ); ?></div>
+						<a href="#guru-points-activity" class="guru-rs-points-link">POINTS HISTORY</a>
 					</div>
 				<?php else : ?>
-					<a href="<?php echo esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ); ?>" class="button" style="background:#13266E; color:#ffffff; padding:10px 18px; text-decoration:none; font-weight:600;">
-						Join Seeker + (US$199/yr)
-					</a>
+					<div class="guru-rs-points-box">
+						<div class="guru-rs-points-eyebrow">SEEKER + EXCLUSIVE</div>
+						<div style="font-size:14px; color:#ffffff; margin:6px 0 10px;">Unlock Guru Points &amp; Rewards</div>
+						<a href="<?php echo esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ); ?>" class="guru-rs-points-link">JOIN SEEKER + (US$199/YR)</a>
+					</div>
 				<?php endif; ?>
 			</div>
+
+			<?php if ( ! empty( $categories ) ) : ?>
+				<div class="guru-rs-tabs">
+					<button type="button" class="guru-rs-tab is-active" data-cat="all">ALL</button>
+					<?php foreach ( $categories as $cat ) : ?>
+						<button type="button" class="guru-rs-tab" data-cat="<?php echo esc_attr( strtolower( $cat ) ); ?>"><?php echo esc_html( strtoupper( $cat ) ); ?></button>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
 
 			<?php if ( 'redeemed' === $msg ) : ?>
 				<div style="background:#ecfdf5; border:1px solid #10b981; color:#065f46; padding:12px 16px; margin-bottom:18px;">
@@ -182,10 +233,6 @@ class Guru_Engine_Rewards {
 				<div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:12px 16px; margin-bottom:18px;">
 					You do not have enough Guru Points for this reward yet.
 				</div>
-			<?php elseif ( 'out_of_stock' === $msg ) : ?>
-				<div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:12px 16px; margin-bottom:18px;">
-					This reward is currently out of stock.
-				</div>
 			<?php elseif ( 'limit_reached' === $msg ) : ?>
 				<div style="background:#fef2f2; border:1px solid #ef4444; color:#991b1b; padding:12px 16px; margin-bottom:18px;">
 					You have already reached the redemption limit for this reward.
@@ -193,178 +240,91 @@ class Guru_Engine_Rewards {
 			<?php endif; ?>
 
 			<?php if ( ! empty( $rewards ) ) : ?>
-				<div class="guru-rewards-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:20px; align-items:start;">
+				<div class="guru-rewards-grid">
 					<?php foreach ( $rewards as $r ) : ?>
 						<?php
-						$pts_req      = (int) get_post_meta( $r->ID, '_guru_reward_points', true );
+						$pts_req      = max( 1, (int) get_post_meta( $r->ID, '_guru_reward_points', true ) );
 						$stock        = (int) get_post_meta( $r->ID, '_guru_reward_stock', true );
+						$init_stock   = max( $stock, (int) get_post_meta( $r->ID, '_guru_reward_initial_stock', true ) );
 						$is_unlimited = ( $stock <= 0 );
 						$images       = self::get_reward_images( $r->ID );
-						$img_count    = count( $images );
+						$img_url      = ! empty( $images ) ? $images[0] : '';
+						$brand        = trim( (string) get_post_meta( $r->ID, '_guru_reward_brand', true ) );
+						$cat          = trim( (string) get_post_meta( $r->ID, '_guru_reward_category', true ) );
 						$limit        = (int) get_post_meta( $r->ID, '_guru_reward_limit_per_user', true );
 						$can_buy      = ( $is_logged_in && $status['valid'] && ( $is_unlimited || $stock > 0 ) && $points >= $pts_req );
-						$full_desc    = trim( wp_strip_all_tags( $r->post_content ) );
-						$short_desc   = wp_trim_words( $full_desc, 18, '...' );
-						$has_more     = ( $short_desc !== $full_desc && strlen( $full_desc ) > strlen( $short_desc ) );
+						$pct          = min( 100, (int) round( ( $points / $pts_req ) * 100 ) );
+						$need_more    = max( 0, $pts_req - $points );
 						?>
-						<div class="guru-rwd-card" style="background:#ffffff; border:1px solid #e2e8f0; display:flex; flex-direction:column;">
-							<div class="guru-rwd-carousel" data-images="<?php echo esc_attr( wp_json_encode( $images ) ); ?>" data-title="<?php echo esc_attr( $r->post_title ); ?>" style="position:relative; width:100%; height:220px; background:#f8fafc; overflow:hidden;">
-								<?php if ( $img_count > 0 ) : ?>
-									<div class="guru-rwd-slides" style="display:flex; width:100%; height:100%; transition:transform 0.4s ease;">
-										<?php foreach ( $images as $idx => $iurl ) : ?>
-											<img src="<?php echo esc_url( $iurl ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" data-idx="<?php echo (int) $idx; ?>" class="guru-rwd-slide-img" style="min-width:100%; width:100%; height:100%; object-fit:cover; display:block; cursor:zoom-in;" />
-										<?php endforeach; ?>
-									</div>
-									<?php if ( $img_count > 1 ) : ?>
-										<button type="button" class="guru-rwd-prev" aria-label="Previous image" style="position:absolute; left:8px; top:50%; transform:translateY(-50%); width:28px; height:28px; background:rgba(19,38,110,0.78); color:#ffffff; border:none; font-size:16px; line-height:1; cursor:pointer; z-index:3;">&lsaquo;</button>
-										<button type="button" class="guru-rwd-next" aria-label="Next image" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); width:28px; height:28px; background:rgba(19,38,110,0.78); color:#ffffff; border:none; font-size:16px; line-height:1; cursor:pointer; z-index:3;">&rsaquo;</button>
-										<div class="guru-rwd-dots" style="position:absolute; bottom:8px; left:0; right:0; display:flex; justify-content:center; gap:6px; z-index:3;">
-											<?php for ( $d = 0; $d < $img_count; $d++ ) : ?>
-												<span class="guru-rwd-dot" data-idx="<?php echo (int) $d; ?>" style="width:7px; height:7px; background:<?php echo 0 === $d ? '#ffffff' : 'rgba(255,255,255,0.45)'; ?>; cursor:pointer; display:inline-block;"></span>
-											<?php endfor; ?>
-										</div>
-									<?php endif; ?>
+						<div class="guru-rwd-card" data-cat="<?php echo esc_attr( strtolower( $cat ) ); ?>">
+							<div class="guru-rwd-img-box">
+								<?php if ( $img_url ) : ?>
+									<img src="<?php echo esc_url( $img_url ); ?>" alt="<?php echo esc_attr( $r->post_title ); ?>" />
 								<?php else : ?>
-									<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#64748b; font-weight:600;">Seeker + Reward</div>
+									<span style="color:#64748b; font-weight:600;">Seeker + Reward</span>
 								<?php endif; ?>
 							</div>
-							<div style="padding:16px; display:flex; flex-direction:column;">
-								<h4 style="margin:0 0 8px; color:#0f172a; min-height:46px; line-height:1.35;"><?php echo esc_html( $r->post_title ); ?></h4>
-								<div class="guru-rwd-desc-wrap" style="margin:0 0 12px; color:#475569; font-size:13px; line-height:1.55; min-height:72px;">
-									<?php if ( $has_more ) : ?>
-										<span class="guru-rwd-desc-short"><?php echo esc_html( $short_desc ); ?></span>
-										<span class="guru-rwd-desc-full" style="display:none;"><?php echo esc_html( $full_desc ); ?></span>
-										<button type="button" class="guru-rwd-read-more" onclick="var w=this.closest('.guru-rwd-desc-wrap');var s=w.querySelector('.guru-rwd-desc-short');var f=w.querySelector('.guru-rwd-desc-full');var open=f.style.display!=='none';s.style.display=open?'inline':'none';f.style.display=open?'none':'inline';this.textContent=open?'Read more':'Show less';" style="background:none; border:none; padding:0; margin-left:4px; color:#13266E; font-weight:600; font-size:12px; text-decoration:underline; cursor:pointer;">Read more</button>
-									<?php else : ?>
-										<span><?php echo esc_html( $full_desc ); ?></span>
-									<?php endif; ?>
+							<div class="guru-rwd-brand"><?php echo esc_html( strtoupper( $brand ) ); ?></div>
+							<h4 class="guru-rwd-name"><?php echo esc_html( $r->post_title ); ?></h4>
+							<div class="guru-rwd-pts"><?php echo number_format( $pts_req ); ?> points</div>
+							<div class="guru-rwd-avail">
+								<?php
+								if ( $stock > 0 ) {
+									echo esc_html( $stock . ' of ' . $init_stock . ' available' );
+								}
+								if ( $limit > 0 ) {
+									echo ( $stock > 0 ? ' · ' : '' ) . 'Limit ' . (int) $limit;
+								}
+								?>
+							</div>
+							<?php if ( $is_logged_in && $status['valid'] && $need_more > 0 ) : ?>
+								<div class="guru-rwd-prog-wrap">
+									<div class="guru-rwd-prog-track">
+										<div class="guru-rwd-prog-fill" style="width:<?php echo (int) $pct; ?>%;"></div>
+									</div>
+									<div class="guru-rwd-prog-label"><?php echo number_format( $points ); ?> of <?php echo number_format( $pts_req ); ?> points</div>
 								</div>
-								<div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; margin-bottom:12px; color:#13266E; font-weight:600;">
-									<span><?php echo number_format( $pts_req ); ?> Guru Points</span>
-									<?php if ( $stock > 0 || $limit > 0 ) : ?>
-										<span style="color:#64748b; font-weight:400;">
-											<?php echo $stock > 0 ? esc_html( $stock . ' available' ) : ''; ?>
-											<?php echo ( $stock > 0 && $limit > 0 ) ? ' &bull; ' : ''; ?>
-											<?php echo $limit > 0 ? 'Limit ' . (int) $limit : ''; ?>
-										</span>
-									<?php endif; ?>
-								</div>
+							<?php endif; ?>
+
+							<div style="margin-top:auto;">
 								<?php if ( $is_logged_in && $status['valid'] ) : ?>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
 										<input type="hidden" name="action" value="guru_redeem_reward" />
 										<input type="hidden" name="reward_id" value="<?php echo (int) $r->ID; ?>" />
 										<?php wp_nonce_field( 'guru_redeem_reward_' . $r->ID ); ?>
-										<button type="submit" <?php disabled( ! $can_buy ); ?> style="width:100%; padding:10px; background:<?php echo $can_buy ? '#13266E' : '#94a3b8'; ?>; color:#ffffff; border:none; font-weight:600; cursor:<?php echo $can_buy ? 'pointer' : 'not-allowed'; ?>;">
-											<?php
-											if ( $points < $pts_req ) {
-												echo 'Need ' . number_format( $pts_req - $points ) . ' More Points';
-											} else {
-												echo 'Redeem with Guru Points';
-											}
-											?>
-										</button>
+										<?php if ( $can_buy ) : ?>
+											<button type="submit" class="guru-rwd-btn-navy">REDEEM</button>
+										<?php else : ?>
+											<button type="button" disabled class="guru-rwd-btn-outline"><?php echo number_format( $need_more ); ?> MORE POINTS</button>
+										<?php endif; ?>
 									</form>
 								<?php else : ?>
-									<a href="<?php echo esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ); ?>" style="display:block; text-align:center; padding:10px; background:#13266E; color:#ffffff; text-decoration:none; font-weight:600;">
-										Seeker + Required
-									</a>
+									<a href="<?php echo esc_url( add_query_arg( 'guru_upgrade', '1', home_url( '/' ) ) ); ?>" class="guru-rwd-btn-navy">JOIN SEEKER +</a>
 								<?php endif; ?>
 							</div>
 						</div>
 					<?php endforeach; ?>
 				</div>
+
+				<script>
+				(function(){
+					document.querySelectorAll('.guru-rs-tab').forEach(function(tab){
+						tab.addEventListener('click', function(){
+							document.querySelectorAll('.guru-rs-tab').forEach(function(t){ t.classList.remove('is-active'); });
+							tab.classList.add('is-active');
+							var cat = tab.getAttribute('data-cat');
+							document.querySelectorAll('.guru-rwd-card').forEach(function(card){
+								card.style.display = (cat === 'all' || card.getAttribute('data-cat') === cat) ? 'flex' : 'none';
+							});
+						});
+					});
+				})();
+				</script>
 			<?php else : ?>
 				<div style="background:#f8fafc; border:1px solid #e2e8f0; padding:24px; color:#475569; text-align:center;">
 					No rewards are currently available in the store. Please check back soon.
 				</div>
 			<?php endif; ?>
-
-			<div id="guru-rwd-lightbox" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.88); z-index:999999; align-items:center; justify-content:center; padding:20px;">
-				<button type="button" id="guru-rwd-lb-close" aria-label="Close" style="position:absolute; top:18px; right:22px; background:none; border:none; color:#ffffff; font-size:32px; line-height:1; cursor:pointer;">&times;</button>
-				<button type="button" id="guru-rwd-lb-prev" aria-label="Previous" style="position:absolute; left:18px; top:50%; transform:translateY(-50%); width:42px; height:42px; background:rgba(255,255,255,0.16); color:#ffffff; border:none; font-size:26px; cursor:pointer;">&lsaquo;</button>
-				<div style="max-width:90vw; max-height:88vh; text-align:center;">
-					<img id="guru-rwd-lb-img" src="" alt="" style="max-width:90vw; max-height:78vh; object-fit:contain; display:block; margin:0 auto; background:#0f172a;" />
-					<div id="guru-rwd-lb-caption" style="color:#ffffff; margin-top:10px; font-size:14px; font-weight:600;"></div>
-				</div>
-				<button type="button" id="guru-rwd-lb-next" aria-label="Next" style="position:absolute; right:18px; top:50%; transform:translateY(-50%); width:42px; height:42px; background:rgba(255,255,255,0.16); color:#ffffff; border:none; font-size:26px; cursor:pointer;">&rsaquo;</button>
-			</div>
-
-			<script>
-			(function(){
-				var lb = document.getElementById('guru-rwd-lightbox');
-				var lbImg = document.getElementById('guru-rwd-lb-img');
-				var lbCap = document.getElementById('guru-rwd-lb-caption');
-				var lbPrev = document.getElementById('guru-rwd-lb-prev');
-				var lbNext = document.getElementById('guru-rwd-lb-next');
-				var lbClose = document.getElementById('guru-rwd-lb-close');
-				var lbImages = [], lbTitle = '', lbIdx = 0;
-
-				function renderLb(){
-					if(!lbImages.length) return;
-					lbImg.src = lbImages[lbIdx];
-					lbCap.textContent = lbTitle + (lbImages.length > 1 ? ' (' + (lbIdx + 1) + ' / ' + lbImages.length + ')' : '');
-					lbPrev.style.display = lbImages.length > 1 ? 'block' : 'none';
-					lbNext.style.display = lbImages.length > 1 ? 'block' : 'none';
-				}
-				function openLb(imgs, title, idx){
-					lbImages = imgs || [];
-					lbTitle = title || '';
-					lbIdx = idx || 0;
-					renderLb();
-					lb.style.display = 'flex';
-				}
-				function closeLb(){ lb.style.display = 'none'; }
-
-				if(lbClose) lbClose.addEventListener('click', closeLb);
-				if(lb) lb.addEventListener('click', function(e){ if(e.target === lb) closeLb(); });
-				if(lbPrev) lbPrev.addEventListener('click', function(e){ e.stopPropagation(); lbIdx = (lbIdx - 1 + lbImages.length) % lbImages.length; renderLb(); });
-				if(lbNext) lbNext.addEventListener('click', function(e){ e.stopPropagation(); lbIdx = (lbIdx + 1) % lbImages.length; renderLb(); });
-				document.addEventListener('keydown', function(e){
-					if(lb.style.display !== 'flex') return;
-					if(e.key === 'Escape') closeLb();
-					if(e.key === 'ArrowLeft' && lbImages.length > 1){ lbIdx = (lbIdx - 1 + lbImages.length) % lbImages.length; renderLb(); }
-					if(e.key === 'ArrowRight' && lbImages.length > 1){ lbIdx = (lbIdx + 1) % lbImages.length; renderLb(); }
-				});
-
-				document.querySelectorAll('.guru-rwd-carousel').forEach(function(car){
-					var imgs = [];
-					try { imgs = JSON.parse(car.getAttribute('data-images') || '[]'); } catch(err){}
-					var title = car.getAttribute('data-title') || '';
-					var slides = car.querySelector('.guru-rwd-slides');
-					var dots = car.querySelectorAll('.guru-rwd-dot');
-					var cur = 0, timer = null;
-
-					function go(n){
-						if(!imgs.length || !slides) return;
-						cur = (n + imgs.length) % imgs.length;
-						slides.style.transform = 'translateX(-' + (cur * 100) + '%)';
-						dots.forEach(function(dt, i){
-							dt.style.background = (i === cur) ? '#ffffff' : 'rgba(255,255,255,0.45)';
-						});
-					}
-
-					var prevBtn = car.querySelector('.guru-rwd-prev');
-					var nextBtn = car.querySelector('.guru-rwd-next');
-					if(prevBtn) prevBtn.addEventListener('click', function(e){ e.stopPropagation(); go(cur - 1); });
-					if(nextBtn) nextBtn.addEventListener('click', function(e){ e.stopPropagation(); go(cur + 1); });
-					dots.forEach(function(dt){
-						dt.addEventListener('click', function(e){ e.stopPropagation(); go(parseInt(dt.getAttribute('data-idx'), 10) || 0); });
-					});
-
-					car.querySelectorAll('.guru-rwd-slide-img').forEach(function(im){
-						im.addEventListener('click', function(){
-							openLb(imgs, title, parseInt(im.getAttribute('data-idx'), 10) || 0);
-						});
-					});
-
-					if(imgs.length > 1){
-						timer = setInterval(function(){ go(cur + 1); }, 3500);
-						car.addEventListener('mouseenter', function(){ if(timer) clearInterval(timer); });
-						car.addEventListener('mouseleave', function(){ timer = setInterval(function(){ go(cur + 1); }, 3500); });
-					}
-				});
-			})();
-			</script>
 
 			<?php
 			if ( $is_logged_in && $user_id > 0 && class_exists( 'Guru_Engine_Frontend' ) ) {
@@ -438,7 +398,7 @@ class Guru_Engine_Rewards {
 			}
 			?>
 
-			<div class="guru-bc-activity-section">
+			<div class="guru-bc-activity-section" id="guru-points-activity">
 				<h2 class="guru-bc-activity-title">Activity</h2>
 				<div class="guru-bc-table-wrap">
 					<table class="guru-bc-activity-table">
@@ -786,7 +746,18 @@ class Guru_Engine_Rewards {
 
 				<div>
 					<label style="display:block; font-weight:600; margin-bottom:4px;">Product Name</label>
-					<input type="text" name="title" required style="width:100%;" placeholder="e.g. Complimentary Sunset Catamaran Pass" value="<?php echo $edit_reward ? esc_attr( $edit_reward->post_title ) : ''; ?>" />
+					<input type="text" name="title" required style="width:100%;" placeholder="e.g. Cabin luggage" value="<?php echo $edit_reward ? esc_attr( $edit_reward->post_title ) : ''; ?>" />
+				</div>
+
+				<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+					<div>
+						<label style="display:block; font-weight:600; margin-bottom:4px;">Brand (e.g. RIMOWA, MOVADO, GRAMS28)</label>
+						<input type="text" name="brand" style="width:100%;" placeholder="e.g. RIMOWA" value="<?php echo $edit_reward ? esc_attr( (string) get_post_meta( $edit_reward->ID, '_guru_reward_brand', true ) ) : ''; ?>" />
+					</div>
+					<div>
+						<label style="display:block; font-weight:600; margin-bottom:4px;">Category (e.g. Luggage, Watches, Bags)</label>
+						<input type="text" name="category" style="width:100%;" placeholder="e.g. Luggage" value="<?php echo $edit_reward ? esc_attr( (string) get_post_meta( $edit_reward->ID, '_guru_reward_category', true ) ) : ''; ?>" />
+					</div>
 				</div>
 
 				<div>
@@ -976,6 +947,8 @@ class Guru_Engine_Rewards {
 		check_admin_referer( 'guru_save_reward_item' );
 
 		$title  = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		$brand  = isset( $_POST['brand'] ) ? sanitize_text_field( wp_unslash( $_POST['brand'] ) ) : '';
+		$cat    = isset( $_POST['category'] ) ? sanitize_text_field( wp_unslash( $_POST['category'] ) ) : '';
 		$desc   = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';
 		$imgs   = isset( $_POST['image_urls'] ) ? array_values( array_filter( array_map( 'esc_url_raw', (array) wp_unslash( $_POST['image_urls'] ) ) ) ) : array();
 		if ( empty( $imgs ) && ! empty( $_POST['image_url'] ) ) {
@@ -996,10 +969,13 @@ class Guru_Engine_Rewards {
 				)
 			);
 			if ( $pid && ! is_wp_error( $pid ) ) {
+				update_post_meta( $pid, '_guru_reward_brand', $brand );
+				update_post_meta( $pid, '_guru_reward_category', $cat );
 				update_post_meta( $pid, '_guru_reward_images', $imgs );
 				update_post_meta( $pid, '_guru_reward_image', $img );
 				update_post_meta( $pid, '_guru_reward_points', $pts );
 				update_post_meta( $pid, '_guru_reward_stock', $stock );
+				update_post_meta( $pid, '_guru_reward_initial_stock', $stock );
 				update_post_meta( $pid, '_guru_reward_limit_per_user', $limit );
 			}
 		}
@@ -1019,6 +995,8 @@ class Guru_Engine_Rewards {
 
 		$reward_id = isset( $_POST['reward_id'] ) ? absint( $_POST['reward_id'] ) : 0;
 		$title     = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		$brand     = isset( $_POST['brand'] ) ? sanitize_text_field( wp_unslash( $_POST['brand'] ) ) : '';
+		$cat       = isset( $_POST['category'] ) ? sanitize_text_field( wp_unslash( $_POST['category'] ) ) : '';
 		$desc      = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';
 		$imgs      = isset( $_POST['image_urls'] ) ? array_values( array_filter( array_map( 'esc_url_raw', (array) wp_unslash( $_POST['image_urls'] ) ) ) ) : array();
 		if ( empty( $imgs ) && ! empty( $_POST['image_url'] ) ) {
@@ -1037,10 +1015,13 @@ class Guru_Engine_Rewards {
 					'post_content' => $desc,
 				)
 			);
+			update_post_meta( $reward_id, '_guru_reward_brand', $brand );
+			update_post_meta( $reward_id, '_guru_reward_category', $cat );
 			update_post_meta( $reward_id, '_guru_reward_images', $imgs );
 			update_post_meta( $reward_id, '_guru_reward_image', $img );
 			update_post_meta( $reward_id, '_guru_reward_points', $pts );
 			update_post_meta( $reward_id, '_guru_reward_stock', $stock );
+			update_post_meta( $reward_id, '_guru_reward_initial_stock', $stock );
 			update_post_meta( $reward_id, '_guru_reward_limit_per_user', $limit );
 		}
 
