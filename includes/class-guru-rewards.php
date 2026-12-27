@@ -193,7 +193,7 @@ class Guru_Engine_Rewards {
 			<?php endif; ?>
 
 			<?php if ( ! empty( $rewards ) ) : ?>
-				<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:20px;">
+				<div class="guru-rewards-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:20px; align-items:start;">
 					<?php foreach ( $rewards as $r ) : ?>
 						<?php
 						$pts_req      = (int) get_post_meta( $r->ID, '_guru_reward_points', true );
@@ -214,9 +214,9 @@ class Guru_Engine_Rewards {
 									<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#64748b; font-weight:600;">Seeker + Reward</div>
 								<?php endif; ?>
 							</div>
-							<div style="padding:16px; flex:1; display:flex; flex-direction:column;">
-								<h4 style="margin:0 0 8px; color:#0f172a;"><?php echo esc_html( $r->post_title ); ?></h4>
-								<div class="guru-rwd-desc-wrap" style="margin:0 0 12px; color:#475569; font-size:13px; line-height:1.55; flex:1;">
+							<div style="padding:16px; display:flex; flex-direction:column;">
+								<h4 style="margin:0 0 8px; color:#0f172a; min-height:46px; line-height:1.35;"><?php echo esc_html( $r->post_title ); ?></h4>
+								<div class="guru-rwd-desc-wrap" style="margin:0 0 12px; color:#475569; font-size:13px; line-height:1.55; min-height:72px;">
 									<?php if ( $has_more ) : ?>
 										<span class="guru-rwd-desc-short"><?php echo esc_html( $short_desc ); ?></span>
 										<span class="guru-rwd-desc-full" style="display:none;"><?php echo esc_html( $full_desc ); ?></span>
