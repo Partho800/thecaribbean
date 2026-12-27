@@ -947,6 +947,14 @@ class Guru_Engine_Rewards {
 			'guru-engine-rewards-store',
 			array( __CLASS__, 'render_rewards_store_admin_page' )
 		);
+		add_submenu_page(
+			'guru-engine-subscribers',
+			'Reward Orders',
+			'Reward Orders',
+			'manage_options',
+			'guru-engine-reward-orders',
+			array( __CLASS__, 'render_reward_orders_admin_page' )
+		);
 	}
 
 	/**
@@ -1341,15 +1349,40 @@ class Guru_Engine_Rewards {
 					<?php endif; ?>
 				</tbody>
 			</table>
+		</div>
+		<?php
+	}
 
-			<h2>Member Redemptions</h2>
-			<table class="widefat striped">
+	/**
+	 * Renders WP Admin > Guru Engine > Reward Orders page with full delivery & member details.
+	 */
+	public static function render_reward_orders_admin_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$table       = self::table_name();
+		$redemptions = $wpdb->get_results(
+			"SELECT r.*, u.display_name, u.user_email
+			FROM {$table} r
+			LEFT JOIN {$wpdb->users} u ON u.ID = r.user_id
+			ORDER BY r.id DESC
+			LIMIT 200"
+		);
+		?>
+		<div class="wrap">
+			<h1>Guru Rewards Store &mdash; Orders (<?php echo count( $redemptions ); ?>)</h1>
+			<p>All member reward redemptions and delivery details. <a href="<?php echo esc_url( admin_url( 'admin.php?page=guru-engine-rewards-store' ) ); ?>">&larr; Back to Rewards Store Catalog</a></p>
+
+			<table class="widefat striped" style="margin-top:16px;">
 				<thead>
 					<tr>
 						<th>Reference</th>
 						<th>Member</th>
-						<th>Reward</th>
+						<th>Reward &amp; Colour</th>
 						<th>Points Spent</th>
+						<th>Delivery Details</th>
 						<th>Date</th>
 						<th>Status</th>
 						<th>Action</th>
@@ -1357,14 +1390,38 @@ class Guru_Engine_Rewards {
 				</thead>
 				<tbody>
 					<?php if ( empty( $redemptions ) ) : ?>
-						<tr><td colspan="7">No redemptions recorded yet.</td></tr>
+						<tr><td colspan="8">No reward orders recorded yet.</td></tr>
 					<?php else : ?>
 						<?php foreach ( $redemptions as $red ) : ?>
+							<?php
+							$meta = get_option( 'guru_redemption_meta_' . $red->reference_code, array() );
+							$meta = is_array( $meta ) ? $meta : array();
+							?>
 							<tr>
 								<td><code><?php echo esc_html( $red->reference_code ); ?></code></td>
-								<td><?php echo esc_html( $red->display_name ? $red->display_name . ' (' . $red->user_email . ')' : 'User #' . (int) $red->user_id ); ?></td>
-								<td><?php echo esc_html( $red->reward_title ); ?></td>
+								<td>
+									<strong><?php echo esc_html( $red->display_name ? $red->display_name : 'User #' . (int) $red->user_id ); ?></strong>
+									<?php if ( ! empty( $red->user_email ) ) : ?>
+										<div style="font-size:12px; color:#64748b;"><?php echo esc_html( $red->user_email ); ?></div>
+									<?php endif; ?>
+								</td>
+								<td>
+									<strong><?php echo esc_html( $red->reward_title ); ?></strong>
+									<?php if ( ! empty( $meta['colour'] ) ) : ?>
+										<div style="font-size:12px; color:#475569;">Colour: <?php echo esc_html( $meta['colour'] ); ?></div>
+									<?php endif; ?>
+								</td>
 								<td><?php echo number_format( (int) $red->points_spent ); ?> pts</td>
+								<td style="font-size:12px; line-height:1.5;">
+									<?php if ( ! empty( $meta['name'] ) || ! empty( $meta['address'] ) || ! empty( $meta['phone'] ) ) : ?>
+										<?php if ( ! empty( $meta['name'] ) ) : ?><div><strong>Name:</strong> <?php echo esc_html( $meta['name'] ); ?></div><?php endif; ?>
+										<?php if ( ! empty( $meta['address'] ) ) : ?><div><strong>Address:</strong> <?php echo esc_html( $meta['address'] ); ?></div><?php endif; ?>
+										<?php if ( ! empty( $meta['city'] ) || ! empty( $meta['country'] ) ) : ?><div><strong>Location:</strong> <?php echo esc_html( trim( ( $meta['city'] ?? '' ) . ', ' . ( $meta['country'] ?? '' ), ', ' ) ); ?></div><?php endif; ?>
+										<?php if ( ! empty( $meta['phone'] ) ) : ?><div><strong>Phone:</strong> <?php echo esc_html( $meta['phone'] ); ?></div><?php endif; ?>
+									<?php else : ?>
+										&mdash;
+									<?php endif; ?>
+								</td>
 								<td><?php echo esc_html( $red->created_at ); ?></td>
 								<td><?php echo 'fulfilled' === $red->status ? '<span style="color:#065f46;font-weight:600;">Fulfilled</span>' : '<span style="color:#b45309;font-weight:600;">Pending</span>'; ?></td>
 								<td>
@@ -1630,7 +1687,7 @@ class Guru_Engine_Rewards {
 			$wpdb->update( self::table_name(), array( 'status' => 'fulfilled' ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
 		}
 
-		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-rewards-store' ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-reward-orders' ) );
 		exit;
 	}
 
