@@ -1039,14 +1039,35 @@ class Guru_Engine_Rewards {
 					</div>
 				</div>
 
-				<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+				<div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start;">
 					<div>
-						<label style="display:block; font-weight:600; margin-bottom:4px;">Reference Code (optional, e.g. 92653004)</label>
-						<input type="text" name="reference_code" style="width:100%;" value="<?php echo $edit_reward ? esc_attr( (string) get_post_meta( $edit_reward->ID, '_guru_reward_reference', true ) ) : ''; ?>" />
+						<label style="display:block; font-weight:600; margin-bottom:4px;">Reference Code</label>
+						<input type="text" name="reference_code" style="width:100%;" placeholder="e.g. 92653004" value="<?php echo $edit_reward ? esc_attr( (string) get_post_meta( $edit_reward->ID, '_guru_reward_reference', true ) ) : ''; ?>" />
 					</div>
 					<div>
-						<label style="display:block; font-weight:600; margin-bottom:4px;">Colours (optional, e.g. Silver:#cbd5e1, Navy:#13266E)</label>
-						<input type="text" name="colours" style="width:100%;" placeholder="Silver:#cbd5e1, Navy:#13266E, Black:#0f172a" value="<?php echo $edit_reward ? esc_attr( (string) get_post_meta( $edit_reward->ID, '_guru_reward_colours', true ) ) : ''; ?>" />
+						<label style="display:block; font-weight:600; margin-bottom:4px;">Colours</label>
+						<?php
+						$raw_cols  = $edit_reward ? trim( (string) get_post_meta( $edit_reward->ID, '_guru_reward_colours', true ) ) : '';
+						$col_items = array();
+						if ( '' !== $raw_cols ) {
+							foreach ( explode( ',', $raw_cols ) as $part ) {
+								$p = array_map( 'trim', explode( ':', $part ) );
+								if ( ! empty( $p[0] ) ) {
+									$col_items[] = array( 'name' => $p[0], 'hex' => ! empty( $p[1] ) ? $p[1] : '#13266E' );
+								}
+							}
+						}
+						?>
+						<div id="guru-reward-colours-list" style="display:grid; gap:6px; margin-bottom:8px;">
+							<?php foreach ( $col_items as $ci ) : ?>
+								<div class="guru-rwd-col-row" style="display:flex; gap:6px; align-items:center;">
+									<input type="text" name="colour_names[]" value="<?php echo esc_attr( $ci['name'] ); ?>" placeholder="Colour name (e.g. Silver)" style="flex:1;" />
+									<input type="color" name="colour_hexes[]" value="<?php echo esc_attr( $ci['hex'] ); ?>" style="width:42px; height:32px; padding:2px; cursor:pointer;" />
+									<button type="button" class="button button-small" onclick="this.parentNode.remove();">&times;</button>
+								</div>
+							<?php endforeach; ?>
+						</div>
+						<button type="button" class="button" id="guru-reward-add-colour-btn">+ Add Colour</button>
 					</div>
 				</div>
 
@@ -1075,6 +1096,13 @@ class Guru_Engine_Rewards {
 						});
 					});
 					frame.open();
+				});
+				$('#guru-reward-add-colour-btn').on('click', function(){
+					var row = $('<div class="guru-rwd-col-row" style="display:flex; gap:6px; align-items:center;"></div>');
+					row.append('<input type="text" name="colour_names[]" placeholder="Colour name (e.g. Silver)" style="flex:1;" />');
+					row.append('<input type="color" name="colour_hexes[]" value="#13266E" style="width:42px; height:32px; padding:2px; cursor:pointer;" />');
+					row.append($('<button type="button" class="button button-small">&times;</button>').on('click', function(){ row.remove(); }));
+					$('#guru-reward-colours-list').append(row);
 				});
 			});
 			</script>
@@ -1214,7 +1242,7 @@ class Guru_Engine_Rewards {
 		$stock  = isset( $_POST['stock'] ) ? max( 0, absint( $_POST['stock'] ) ) : 0;
 		$limit  = isset( $_POST['limit_per_user'] ) ? max( 0, absint( $_POST['limit_per_user'] ) ) : 0;
 		$ref    = isset( $_POST['reference_code'] ) ? sanitize_text_field( wp_unslash( $_POST['reference_code'] ) ) : '';
-		$cols   = isset( $_POST['colours'] ) ? sanitize_text_field( wp_unslash( $_POST['colours'] ) ) : '';
+		$cols   = self::parse_colour_inputs_from_post();
 
 		if ( $title ) {
 			$pid = wp_insert_post(
@@ -1266,7 +1294,7 @@ class Guru_Engine_Rewards {
 		$stock     = isset( $_POST['stock'] ) ? max( 0, absint( $_POST['stock'] ) ) : 0;
 		$limit     = isset( $_POST['limit_per_user'] ) ? max( 0, absint( $_POST['limit_per_user'] ) ) : 0;
 		$ref       = isset( $_POST['reference_code'] ) ? sanitize_text_field( wp_unslash( $_POST['reference_code'] ) ) : '';
-		$cols      = isset( $_POST['colours'] ) ? sanitize_text_field( wp_unslash( $_POST['colours'] ) ) : '';
+		$cols      = self::parse_colour_inputs_from_post();
 
 		if ( $reward_id > 0 && 'guru_reward' === get_post_type( $reward_id ) && $title ) {
 			wp_update_post(
@@ -1290,6 +1318,26 @@ class Guru_Engine_Rewards {
 
 		wp_safe_redirect( admin_url( 'admin.php?page=guru-engine-rewards-store' ) );
 		exit;
+	}
+
+	/**
+	 * Parses colour_names[] and colour_hexes[] POST arrays into "Name:#hex, ..." string.
+	 *
+	 * @return string
+	 */
+	private static function parse_colour_inputs_from_post() {
+		$names = isset( $_POST['colour_names'] ) ? (array) wp_unslash( $_POST['colour_names'] ) : array();
+		$hexes = isset( $_POST['colour_hexes'] ) ? (array) wp_unslash( $_POST['colour_hexes'] ) : array();
+		$pairs = array();
+		foreach ( $names as $i => $raw_name ) {
+			$name = sanitize_text_field( $raw_name );
+			if ( '' === $name ) {
+				continue;
+			}
+			$hex     = isset( $hexes[ $i ] ) ? sanitize_hex_color( $hexes[ $i ] ) : '#13266E';
+			$pairs[] = $name . ':' . ( $hex ? $hex : '#13266E' );
+		}
+		return implode( ', ', $pairs );
 	}
 
 	/**
