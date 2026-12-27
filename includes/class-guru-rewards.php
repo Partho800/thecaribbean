@@ -189,7 +189,7 @@ class Guru_Engine_Rewards {
 			.guru-rs-tab.is-active { color: #0f172a; border-bottom-color: #0f172a; }
 			.guru-rewards-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 24px; align-items: start; }
 			.guru-rwd-card { background: #ffffff; display: flex; flex-direction: column; }
-			.guru-rwd-img-box { width: 100%; height: 230px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 12px; }
+			.guru-rwd-img-box { width: 100%; aspect-ratio: 3 / 4; height: auto; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 12px; }
 			.guru-rwd-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
 			.guru-rwd-brand { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; min-height: 14px; }
 			.guru-rwd-name { margin: 0 0 6px; font-size: 16px; font-weight: 500; color: #0f172a; line-height: 1.35; }
