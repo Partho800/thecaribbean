@@ -748,6 +748,7 @@ class Guru_Engine_Rewards {
 			.guru-cr-field { margin-bottom: 18px; }
 			.guru-cr-field label { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
 			.guru-cr-field input { width: 100%; border: none; border-bottom: 1px solid #94a3b8; padding: 8px 0; font-size: 14px; color: #0f172a; background: transparent; outline: none; border-radius: 0; }
+			.guru-cr-field input::placeholder { color: #94a3b8 !important; opacity: 0.65 !important; }
 			.guru-cr-field input:focus { border-bottom-color: #13266E; }
 			.guru-cr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 			.guru-cr-box { border: 1px solid #13266E; background: #ffffff; padding: 26px 24px; }
