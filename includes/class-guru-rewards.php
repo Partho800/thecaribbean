@@ -408,10 +408,10 @@ class Guru_Engine_Rewards {
 			.guru-rd-back { display: inline-block; font-size: 12px; color: #64748b; text-decoration: none; margin-bottom: 20px; }
 			.guru-rd-back:hover { color: #13266E; }
 			.guru-rd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; align-items: start; margin-bottom: 56px; }
-			.guru-rd-main-img { width: 100%; height: 430px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 12px; }
+			.guru-rd-main-img { width: 100%; aspect-ratio: 3 / 4; height: auto; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 12px; }
 			.guru-rd-main-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 			.guru-rd-thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-			.guru-rd-thumb { height: 92px; background: #f1f5f9; border: 1.5px solid transparent; overflow: hidden; cursor: pointer; padding: 0; }
+			.guru-rd-thumb { aspect-ratio: 3 / 4; height: auto; background: #f1f5f9; border: 1.5px solid transparent; overflow: hidden; cursor: pointer; padding: 0; }
 			.guru-rd-thumb.is-active { border-color: #13266E; }
 			.guru-rd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 			.guru-rd-brand { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
@@ -439,7 +439,7 @@ class Guru_Engine_Rewards {
 			.guru-rd-more-title { font-size: 22px; font-weight: 400; color: #0f172a; margin: 0 0 18px; }
 			.guru-rd-more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 			.guru-rd-more-card { text-decoration: none; color: inherit; display: block; }
-			.guru-rd-more-img { width: 100%; height: 190px; background: #f1f5f9; overflow: hidden; margin-bottom: 10px; }
+			.guru-rd-more-img { width: 100%; aspect-ratio: 3 / 4; height: auto; background: #f1f5f9; overflow: hidden; margin-bottom: 10px; }
 			.guru-rd-more-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 			@media (max-width: 860px) { .guru-rd-grid { grid-template-columns: 1fr; gap: 28px; } .guru-rd-more-grid { grid-template-columns: 1fr; } }
 		</style>
