@@ -251,21 +251,17 @@ class Guru_Engine_Magazine {
 			return ob_get_clean();
 		}
 
-		// Full "The Guest's List" frontpage layout (First section: 4 cards from Stay & Dine).
-		$all_recent  = self::get_section_posts( 'stay,dine', 4 );
-		$cover_post  = ! empty( $all_recent ) ? $all_recent[0] : null;
-		$sub_posts   = count( $all_recent ) > 1 ? array_slice( $all_recent, 1, 3 ) : array();
-		$used_ids    = array();
-		if ( $cover_post ) {
-			$used_ids[] = $cover_post->ID;
-		}
-		foreach ( $sub_posts as $sp ) {
-			$used_ids[] = $sp->ID;
-		}
-
-		$stay_posts  = self::get_section_posts( 'stay', 3, $used_ids );
-		$spot_posts  = self::get_section_posts( 'dine', 1, $used_ids );
+		// Full "The Guest's List" frontpage layout.
+		// Top Cover Story = latest post from Stay; Dark Blue Spotlight = latest post from Dine.
+		$cover_posts = self::get_section_posts( 'stay', 1 );
+		$cover_post  = ! empty( $cover_posts ) ? $cover_posts[0] : null;
+		$spot_posts  = self::get_section_posts( 'dine', 1, $cover_post ? array( $cover_post->ID ) : array() );
 		$spot_post   = ! empty( $spot_posts ) ? $spot_posts[0] : $cover_post;
+
+		$exclude_top = array_values( array_filter( array( $cover_post ? $cover_post->ID : 0, $spot_post ? $spot_post->ID : 0 ) ) );
+		$sub_posts   = self::get_section_posts( 'stay,dine', 3, $exclude_top );
+
+		$stay_posts  = self::get_section_posts( 'stay', 3, $cover_post ? array( $cover_post->ID ) : array() );
 		$dine_posts  = self::get_section_posts( 'dine', 4, $spot_post ? array( $spot_post->ID ) : array() );
 		$prop_posts  = self::get_section_posts( 'property', 2 );
 
