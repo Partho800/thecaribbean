@@ -259,5 +259,6 @@ register_activation_hook( __FILE__, function () {
 	Guru_Engine_WooCommerce::register_account_endpoint();
 	Guru_Engine_WooCommerce::ensure_explorer_product();
 	Guru_Engine_Islands::register_post_type();
+	Guru_Engine_Magazine::ensure_magazine_categories();
 	flush_rewrite_rules();
 } );

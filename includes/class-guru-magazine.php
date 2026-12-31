@@ -12,12 +12,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Guru_Engine_Magazine {
 
+	const PROTECTED_CATS = array(
+		'stay'        => 'Stay',
+		'dine'        => 'Dine',
+		'property'    => 'Property',
+		'experiences' => 'Experiences',
+		'journal'     => 'Journal',
+	);
+
 	/**
 	 * Registers hooks and shortcodes.
 	 */
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'ensure_magazine_categories' ), 20 );
 		add_action( 'init', array( __CLASS__, 'maybe_clean_magazine_page' ), 21 );
+		add_filter( 'map_meta_cap', array( __CLASS__, 'protect_magazine_categories_cap' ), 10, 4 );
+		add_filter( 'category_row_actions', array( __CLASS__, 'hide_delete_row_action' ), 10, 2 );
+		add_action( 'pre_delete_term', array( __CLASS__, 'prevent_delete_term' ), 10, 2 );
 		add_shortcode( 'guru_magazine', array( __CLASS__, 'render_shortcode' ) );
 		add_shortcode( 'guru_blog', array( __CLASS__, 'render_shortcode' ) );
 		add_action( 'wp_head', array( __CLASS__, 'render_single_post_styles' ), 999 );
@@ -26,25 +37,67 @@ class Guru_Engine_Magazine {
 	}
 
 	/**
-	 * Ensures Stay, Dine, Property, Experiences, and Journal blog categories exist.
+	 * Ensures Stay, Dine, Property, Experiences, and Journal blog categories always exist.
 	 */
 	public static function ensure_magazine_categories() {
-		if ( get_option( 'guru_mag_cats_seeded', false ) ) {
-			return;
-		}
-		$cats = array(
-			'stay'        => 'Stay',
-			'dine'        => 'Dine',
-			'property'    => 'Property',
-			'experiences' => 'Experiences',
-			'journal'     => 'Journal',
-		);
-		foreach ( $cats as $slug => $name ) {
+		foreach ( self::PROTECTED_CATS as $slug => $name ) {
 			if ( ! term_exists( $slug, 'category' ) ) {
 				wp_insert_term( $name, 'category', array( 'slug' => $slug ) );
 			}
 		}
-		update_option( 'guru_mag_cats_seeded', '1', false );
+	}
+
+	/**
+	 * Checks whether a term ID belongs to a protected Magazine category.
+	 *
+	 * @param int $term_id Term ID.
+	 * @return bool
+	 */
+	private static function is_protected_category( $term_id ) {
+		$term = get_term( absint( $term_id ), 'category' );
+		return ( $term && ! is_wp_error( $term ) && isset( self::PROTECTED_CATS[ $term->slug ] ) );
+	}
+
+	/**
+	 * Blocks delete_term capability for protected Magazine categories.
+	 *
+	 * @param array  $caps    Mapped capabilities.
+	 * @param string $cap     Capability being checked.
+	 * @param int    $user_id User ID.
+	 * @param array  $args    Extra args (term_id at index 0).
+	 * @return array
+	 */
+	public static function protect_magazine_categories_cap( $caps, $cap, $user_id, $args ) {
+		if ( 'delete_term' === $cap && ! empty( $args[0] ) && self::is_protected_category( $args[0] ) ) {
+			return array( 'do_not_allow' );
+		}
+		return $caps;
+	}
+
+	/**
+	 * Removes the Delete action link on protected Magazine categories in WP Admin.
+	 *
+	 * @param array   $actions Row actions.
+	 * @param WP_Term $tag     Category term.
+	 * @return array
+	 */
+	public static function hide_delete_row_action( $actions, $tag ) {
+		if ( $tag && isset( self::PROTECTED_CATS[ $tag->slug ] ) ) {
+			unset( $actions['delete'] );
+		}
+		return $actions;
+	}
+
+	/**
+	 * Hard-blocks deletion of protected Magazine categories even via direct calls.
+	 *
+	 * @param int    $term     Term ID.
+	 * @param string $taxonomy Taxonomy slug.
+	 */
+	public static function prevent_delete_term( $term, $taxonomy ) {
+		if ( 'category' === $taxonomy && self::is_protected_category( $term ) ) {
+			wp_die( 'This Magazine category is protected and cannot be deleted.', 'Protected Category', array( 'response' => 403 ) );
+		}
 	}
 
 	/**
