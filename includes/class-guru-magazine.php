@@ -480,6 +480,10 @@ class Guru_Engine_Magazine {
 			<?php endif; ?>
 
 			<section class="guru-gl-section">
+				<div style="text-align:center; margin-bottom:24px;">
+					<div class="guru-gl-eyebrow">DESTINATIONS</div>
+					<h2 class="guru-gl-sec-title">Explore by island</h2>
+				</div>
 				<?php echo do_shortcode( '[guru_explore_islands]' ); ?>
 			</section>
 		</div>
