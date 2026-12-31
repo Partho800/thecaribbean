@@ -517,7 +517,7 @@ class Guru_Engine_Magazine {
 		<style id="guru-magazine-css">
 			.guru-gl-wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
 			.guru-gl-header { text-align: center; padding: 38px 20px 24px; border-bottom: 1px solid #e2e8f0; margin-bottom: 34px; }
-			.guru-gl-masthead { margin: 0 0 6px; font-size: 40px; font-weight: 400; color: #0f172a; line-height: 1.15; }
+			.guru-gl-masthead { margin: 0 0 8px; font-family: 'Optima', 'Candara', 'Segoe UI', sans-serif; font-size: 90px; font-weight: 400; color: #242429; line-height: 105px; letter-spacing: -1px; }
 			.guru-gl-subtitle { font-size: 10px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #64748b; margin-bottom: 22px; }
 			.guru-gl-nav { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; }
 			.guru-gl-nav-link { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #64748b; text-decoration: none; padding-bottom: 4px; border-bottom: 2px solid transparent; }
@@ -570,6 +570,7 @@ class Guru_Engine_Magazine {
 				.guru-gl-islands-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 			}
 			@media (max-width: 600px) {
+				.guru-gl-masthead { font-size: 44px; line-height: 1.15; }
 				.guru-gl-grid-4, .guru-gl-grid-2, .guru-gl-islands-grid { grid-template-columns: 1fr; }
 			}
 		</style>
