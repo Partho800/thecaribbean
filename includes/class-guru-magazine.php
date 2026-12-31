@@ -447,16 +447,7 @@ class Guru_Engine_Magazine {
 		?>
 		<header class="guru-gl-header">
 			<h1 class="guru-gl-masthead"><a href="<?php echo esc_url( remove_query_arg( 'mag_cat', $base_url ) ); ?>" style="color:inherit;text-decoration:none;">The Guest’s List</a></h1>
-			<div class="guru-gl-subtitle">CARIBBEAN LIVING, TRAVEL &amp; CULTURE</div>
-			<nav class="guru-gl-nav" aria-label="Magazine categories">
-				<?php foreach ( $nav_cats as $slug => $label ) : ?>
-					<?php
-					$url       = '' === $slug ? remove_query_arg( 'mag_cat', $base_url ) : add_query_arg( 'mag_cat', $slug, $base_url );
-					$is_active = ( $active_cat === $slug );
-					?>
-					<a href="<?php echo esc_url( $url ); ?>" class="guru-gl-nav-link <?php echo $is_active ? 'is-active' : ''; ?>"><?php echo esc_html( $label ); ?></a>
-				<?php endforeach; ?>
-			</nav>
+			<div class="guru-gl-subtitle" style="margin-bottom:0;">CARIBBEAN LIVING, TRAVEL &amp; CULTURE</div>
 		</header>
 		<?php
 	}
