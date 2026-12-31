@@ -251,8 +251,8 @@ class Guru_Engine_Magazine {
 			return ob_get_clean();
 		}
 
-		// Full "The Guest's List" frontpage layout.
-		$all_recent  = self::get_section_posts( '', 12 );
+		// Full "The Guest's List" frontpage layout (First section: 4 cards from Stay & Dine).
+		$all_recent  = self::get_section_posts( 'stay,dine', 4 );
 		$cover_post  = ! empty( $all_recent ) ? $all_recent[0] : null;
 		$sub_posts   = count( $all_recent ) > 1 ? array_slice( $all_recent, 1, 3 ) : array();
 		$used_ids    = array();
