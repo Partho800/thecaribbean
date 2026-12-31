@@ -17,6 +17,7 @@ class Guru_Engine_Magazine {
 	 */
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'ensure_magazine_categories' ), 20 );
+		add_action( 'init', array( __CLASS__, 'maybe_clean_magazine_page' ), 21 );
 		add_shortcode( 'guru_magazine', array( __CLASS__, 'render_shortcode' ) );
 		add_shortcode( 'guru_blog', array( __CLASS__, 'render_shortcode' ) );
 		add_action( 'wp_head', array( __CLASS__, 'render_single_post_styles' ), 999 );
@@ -44,6 +45,25 @@ class Guru_Engine_Magazine {
 			}
 		}
 		update_option( 'guru_mag_cats_seeded', '1', false );
+	}
+
+	/**
+	 * Removes the legacy "The Caribbean Guru Magazine" intro block from /magazine/ page once.
+	 */
+	public static function maybe_clean_magazine_page() {
+		if ( get_option( 'guru_mag_page_cleaned_v1', false ) ) {
+			return;
+		}
+		$mag_page = get_page_by_path( 'magazine' );
+		if ( $mag_page && false !== strpos( $mag_page->post_content, 'The Caribbean Guru Magazine' ) && false !== strpos( $mag_page->post_content, '[guru_magazine]' ) ) {
+			wp_update_post(
+				array(
+					'ID'           => $mag_page->ID,
+					'post_content' => '[guru_magazine]',
+				)
+			);
+		}
+		update_option( 'guru_mag_page_cleaned_v1', '1', false );
 	}
 
 	/**
