@@ -411,29 +411,9 @@ class Guru_Engine_Magazine {
 				</section>
 			<?php endif; ?>
 
-			<?php if ( ! empty( $islands ) ) : ?>
-				<section class="guru-gl-section" style="text-align:center;">
-					<div class="guru-gl-eyebrow">DESTINATIONS</div>
-					<h2 class="guru-gl-sec-title" style="margin-bottom:22px;">Explore by island</h2>
-					<div class="guru-gl-islands-grid">
-						<?php foreach ( $islands as $isl ) : ?>
-							<?php
-							$isl_img = trim( (string) get_post_meta( $isl->ID, '_guru_island_image', true ) );
-							if ( '' === $isl_img ) {
-								$isl_img = (string) get_the_post_thumbnail_url( $isl->ID, 'medium_large' );
-							}
-							?>
-							<a href="<?php echo esc_url( get_permalink( $isl->ID ) ); ?>" class="guru-gl-island-card">
-								<?php if ( $isl_img ) : ?>
-									<img src="<?php echo esc_url( $isl_img ); ?>" alt="<?php echo esc_attr( $isl->post_title ); ?>" />
-								<?php endif; ?>
-								<span class="guru-gl-island-overlay"></span>
-								<span class="guru-gl-island-name"><?php echo esc_html( html_entity_decode( $isl->post_title, ENT_QUOTES, 'UTF-8' ) ); ?></span>
-							</a>
-						<?php endforeach; ?>
-					</div>
-				</section>
-			<?php endif; ?>
+			<section class="guru-gl-section">
+				<?php echo do_shortcode( '[guru_explore_islands]' ); ?>
+			</section>
 		</div>
 
 		<?php
