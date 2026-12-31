@@ -189,7 +189,6 @@ class Guru_Engine_Magazine {
 		$base_url   = get_permalink() ? get_permalink() : home_url( '/magazine/' );
 
 		$nav_cats = array(
-			''            => 'ALL',
 			'stay'        => 'STAY',
 			'dine'        => 'DINE',
 			'property'    => 'PROPERTY',
@@ -427,7 +426,7 @@ class Guru_Engine_Magazine {
 	private static function render_header( $nav_cats, $active_cat, $base_url ) {
 		?>
 		<header class="guru-gl-header">
-			<h1 class="guru-gl-masthead">The Guest’s List</h1>
+			<h1 class="guru-gl-masthead"><a href="<?php echo esc_url( remove_query_arg( 'mag_cat', $base_url ) ); ?>" style="color:inherit;text-decoration:none;">The Guest’s List</a></h1>
 			<div class="guru-gl-subtitle">CARIBBEAN LIVING, TRAVEL &amp; CULTURE</div>
 			<nav class="guru-gl-nav" aria-label="Magazine categories">
 				<?php foreach ( $nav_cats as $slug => $label ) : ?>
